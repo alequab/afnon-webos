@@ -1,22 +1,18 @@
-<div dir="rtl" align="center">
+<div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/opening-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/opening-light.png">
-  <img src="docs/opening-dark.png" alt="بسم الله الرحمن الرحيم، والصلاة والسلام على نبينا محمد" width="560">
-</picture>
+<h3 dir="rtl">بسم الله الرحمن الرحيم</h3>
 
-<br>
+<h3 dir="rtl">والصلاة والسلام على نبينا محمد</h3>
 
-<h2>أفنون LG لايت</h2>
+<h4 dir="rtl">أفنون LG لايت · Afnon LG Lite</h4>
 
-**يوم الصلاة على تلفاز LG، من متجر LG**
+<p dir="rtl"><b>يوم الصلاة على تلفاز LG، من متجر LG</b></p>
 
-*Afnon LG Lite: the prayer day on an LG TV, from the LG Content Store*
+<p>Afnon LG Lite: the prayer day on an LG TV, from the LG Content Store</p>
 
-<br>
+<p dir="rtl"><a href="#العربية">العربية</a> · <a href="#المزايا">المزايا</a> · <a href="#التثبيت">التثبيت</a></p>
 
-### [العربية](#العربية) &nbsp;·&nbsp; [English](#english)
+<p><a href="#english">English</a> · <a href="#features">Features</a> · <a href="#install">Install</a></p>
 
 </div>
 
@@ -30,12 +26,12 @@
 والقبلة، والأذان في وقته، والتنبيه قبل كل صلاة، ووضعا الجمعة ورمضان، وإذاعات القرآن الكريم، والبث المباشر من مكة
 المكرمة والمدينة المنورة. العربية أولًا، ومعها الإنجليزية.
 
-> **أفنون من إنشاء [egyjs](https://github.com/egyjs)**:
-> [egyjs/afnon-android-tv-launcher](https://github.com/egyjs/afnon-android-tv-launcher). التصميم والمزايا والمدن
-> والنصوص كلها من أفنون الذي أنشأه egyjs، وهذا المستودع ينقلها إلى تلفازات LG بالرخصة نفسها (MIT). شكرًا لـ egyjs.
->
-> **أفنون LG لايت يصونه [alequab](https://github.com/alequab)**، وبإذن egyjs يحمل اسم أفنون LG. أبلغ عن أخطاء نسخة
-> LG في [مستودعه](https://github.com/alequab/afnon-webos/issues)، لا في مستودع egyjs.
+**أفنون من إنشاء [egyjs](https://github.com/egyjs)**:
+[egyjs/afnon-android-tv-launcher](https://github.com/egyjs/afnon-android-tv-launcher). التصميم والمزايا والمدن
+والنصوص كلها من أفنون الذي أنشأه egyjs، وهذا المستودع ينقلها إلى تلفازات LG بالرخصة نفسها (MIT). شكرًا لـ egyjs.
+
+**أفنون LG لايت يصونه [alequab](https://github.com/alequab)**، وبإذن egyjs يحمل اسم أفنون LG. أبلغ عن أخطاء نسخة
+LG في [مستودعه](https://github.com/alequab/afnon-webos/issues)، لا في مستودع egyjs.
 
 يعمل على تلفازات LG بنظام webOS 5 فأحدث، تطبيقًا تفتحه من شريط الرئيسية. أمّا
 [أفنون LG](https://github.com/alequab/afnon-lg) فيجعل أفنون الشاشة الرئيسية نفسها، ويحتاج تلفازًا
