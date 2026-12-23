@@ -134,7 +134,13 @@
     var f = String(PS.timeFormat || '');
     if (/24/.test(f)) return true;
     if (/12/.test(f)) return false;
-    try { return new Intl.DateTimeFormat(tvLocale, { hour: 'numeric' }).resolvedOptions().hour12 === false; } catch (e) { return false; }
+    // The engine's first answer takes 55 ms of the start on the TV: kept for this language and this engine.
+    var key = tvLocale + '|' + navigator.userAgent + '|', kept = localGet('afnon-h24') || '';
+    if (kept.slice(0, -1) === key) return kept.slice(-1) === '1';
+    var h = false;
+    try { h = new Intl.DateTimeFormat(tvLocale, { hour: 'numeric' }).resolvedOptions().hour12 === false; } catch (e) { return false; }
+    localSet('afnon-h24', key + (h ? '1' : '0'));
+    return h;
   }
 
   /** Everything that follows from the settings: Text, direction, 12/24 h, the city and its clock. */
@@ -331,6 +337,7 @@
   var cur = null;
   function focus(e) {
     if (!e || cur === e) return;
+    if (opening) { still(cur); still(e); }
     if (cur) cur.classList.remove('f');
     cur = e;
     e.classList.add('f');
@@ -342,15 +349,26 @@
   }
   /** Whether focus can go back to e: still on the page and on screen (a card may have closed, a list or tile gone). */
   function usable(e) {
-    return !!e && document.body.contains(e) && !!e.offsetParent && e.style.visibility !== 'hidden';
+    return !!e && document.body.contains(e) && !e.closest('.screen:not(.on)') && !!e.offsetParent && e.style.visibility !== 'hidden';
   }
 
   // ---------------------------------------------------------------- screens
 
   var screens = {}, screen = null;
+  /** Home is built but not laid out until its fonts are in (see reveal, at the start). */
+  var waiting = false;
+  /** No transitions on e until it has been drawn once: a new screen appears as it is (css .still). */
+  var opening = false;
+  function still(e) {
+    if (!e || e.classList.contains('still')) return;
+    e.classList.add('still');
+    requestAnimationFrame(function () { requestAnimationFrame(function () { e.classList.remove('still'); }); });
+  }
   function show(name) {
     var s = screens[name];
     if (!s.built) { s.build(); s.built = true; }
+    opening = screen !== s;
+    if (opening) still(s.el);
     if (screen && screen !== s) {
       screen.el.classList.remove('on');
       if (screen.hide) screen.hide();
@@ -359,6 +377,7 @@
     if (DEV) DEV.screen(name);
     s.el.classList.add('on');
     if (s.show) s.show();
+    opening = false;
     tellService();
     tick(true);
   }
@@ -912,8 +931,21 @@
     foot._focus = function () { setArchFocused(true); setHints(home.hints, [t.hintOk(home.setClock ? t.clockSet() : t.today()), t.hintRadio()]); };
     gear._focus = function () { setArchFocused(false); setHints(home.hints, [t.hintOk(t.settings())]); };
     home.ready = true;
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { refit(); home.cellsKey = ''; fitCells(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHome);
   }
+
+  /** What Home measures, once its fonts are in (and it is laid out: see `waiting`). */
+  function fitHome() {
+    if (home.fitted || waiting) return;
+    home.fitted = !document.fonts || document.fonts.status === 'loaded';
+    refit();
+    home.cells.forEach(function (c) { fitTag(c.tag); });
+    home.cellsKey = '';
+    fitCells();
+    // Opened straight into Today's prayers: its column of times was measured before the fonts too.
+    if (screen === day) renderDay(true);
+  }
+
   /** The TV's own settings, for a clock that isn't set. */
   function openTvSettings() { luna('luna://com.webos.applicationManager/launch', { id: 'com.palm.app.settings' }); }
 
@@ -1174,7 +1206,8 @@
     var px = 46, over;
     do {
       px -= 2;
-      home.el.style.setProperty('--cell', px + 'px');
+      // On the times themselves: on Home, every element in it was styled again for each size.
+      home.cells.forEach(function (c) { c.tm.style.setProperty('--cell', px + 'px'); });
       over = home.cells.some(function (c) { return c.tm.scrollWidth > c.tm.clientWidth; });
     } while (over && px > 30);
   }
@@ -1533,7 +1566,9 @@
     }
     // One column for the times, so the words beside them line up.
     var widest = 120;
-    day.rows.forEach(function (r) { r.tm.style.minWidth = ''; widest = Math.max(widest, Math.ceil(r.tm.offsetWidth)); });
+    // All cleared, then all measured: one layout, not six.
+    day.rows.forEach(function (r) { r.tm.style.minWidth = ''; });
+    day.rows.forEach(function (r) { widest = Math.max(widest, Math.ceil(r.tm.offsetWidth)); });
     day.rows.forEach(function (r) { r.tm.style.minWidth = widest + 'px'; });
     var facing = S.facing;
     setText(day.roomLabel, t.roomButton(facing >= 0));
@@ -1668,8 +1703,11 @@
   var dt = screens.daytimes = {
     look: 0, focus: -1, page: -1, nowPage: 0, lastMinute: -1, m: null, tr: null, anim: 0,
     build: buildDayTimes,
+    // Its picture (8 MB) is kept only while the screen is on.
+    hide: function () { cancelAnimationFrame(dt.anim); dt.tr = null; dt.canvas.width = dt.canvas.height = 0; },
     show: function () {
       blur();
+      if (!dt.canvas.width) { dt.canvas.width = 1920; dt.canvas.height = 1080; }
       dt.look = Math.max(0, Math.min(DT_LOOKS - 1, S.dayShape | 0));
       dt.lastMinute = -1;
       dtCompute(dtNow());
@@ -2718,7 +2756,6 @@
     show: function () {
       showSection(set.section);
       if (set.onNav) focusNav(); else if (set.section === NEWS_S) focusNews(); else focusRow(set.rowIndex);
-      refreshSettings();
     },
     hide: function () { stopPreview(); set.editing = null; closeSize(); }
   };
@@ -4162,7 +4199,7 @@
       if (home.card && Text.secondsUntil(home.cardFor, nowMs) === 0) dismissReminder();
     } else if (screen === day) renderDay(force === true);
     else if (screen === dt) renderDayTimes();
-    watchTick(nowMs);
+    if (!waiting) watchTick(nowMs);
     if (!dream.on && !offv.on && Radio.wanted && screen !== now && nowMs - lastInput >= IDLE_MS) showDream();
   }
 
@@ -4194,6 +4231,7 @@
   });
 
   function key(k) {
+    layOut();
     lastInput = Date.now();
     if (DEV) DEV.detail('key ' + k + ' on ' + nameOf(screen) + ' ' + describe(cur));
     if (wake()) return;
@@ -4538,6 +4576,20 @@
     note('shift ' + kind + ' -> ' + new Date(nowMs + home.shift).toISOString());
   }
 
+  /** Home laid out and measured, once: when its fonts are in, or at once if a key or a launch comes before them. */
+  function layOut() {
+    if (!waiting) return;
+    waiting = false;
+    stage.style.display = '';
+    if (!home.arch) return;
+    fitHome();
+    // The countdown's place was measured in the fallback's digits.
+    home.arch.head = null;
+    setArchFocused(home.archFocused);
+    // A card or a call that was due meanwhile.
+    tick();
+  }
+
   var NAMES = { left: KEY.LEFT, right: KEY.RIGHT, up: KEY.UP, down: KEY.DOWN, ok: KEY.OK, back: KEY.BACK };
   function describe(e) {
     if (!e) return '-';
@@ -4556,6 +4608,20 @@
     setTimeout(function () { next(0); }, 600);
   }
 
+  /**
+   * Today's prayers and Settings are built while Home rests, one at a time, so the first opening is as quick as the next
+   * ones. Never while someone is using the remote, nor behind another app; the day in detail (a whole screen's canvas) and
+   * the call still wait to be opened.
+   */
+  function prepare() {
+    var next = ['day', 'settings'].filter(function (n) { return !screens[n].built; })[0];
+    if (!next) return;
+    if (document.hidden || screen !== home || ch.on || home.card || Live.place >= 0 || Date.now() - lastInput < 2000) return void setTimeout(prepare, document.hidden ? 30000 : 2000);
+    screens[next].build();
+    screens[next].built = true;
+    setTimeout(prepare, 500);
+  }
+
   function memNote(why) {
     var m = window.performance && performance.memory;
     note(why + ': js heap ' + (m ? Math.round(m.usedJSHeapSize / 1048576) + '/' + Math.round(m.totalJSHeapSize / 1048576) + ' MB' : '?') +
@@ -4567,6 +4633,7 @@
   }
 
   document.addEventListener('webOSRelaunch', function (e) {
+    layOut();
     var p = ours((e && e.detail) || launchParams());
     if (!(p.call != null && p.call !== '') && PS.activate) PS.activate();
     params(p, true);
@@ -4609,17 +4676,22 @@
     html.style.height = document.body.style.height = window.innerHeight + 'px';
   }
 
-  // The first screen appears whole: the faces it uses load first (3 s at most, Chromium's own font wait), so no
+  // The first screen appears whole: the faces it uses load first (1.5 s at most), so no
   // screen shows its shapes without its words while the fonts are still being read.
   var revealed = false;
-  function reveal() { if (!revealed) { revealed = true; stage.style.opacity = ''; } }
+  function reveal() { if (!revealed) { revealed = true; layOut(); stage.style.opacity = ''; } }
+  // Until then Home, opened by itself, isn't laid out at all: it was laid out again for each font that came, and for each
+  // size its times were tried at, before anyone saw it. Other starts (a call, a list, a test) measure as they open.
+  waiting = !back && !Object.keys(first).length && !(FRESH && TV);
+  if (waiting) stage.style.display = 'none';
   stage.style.opacity = '0';
   try {
     var faces = ['400 26px Alexandria', '500 26px Alexandria', '600 26px Alexandria', '400 32px Amiri',
       rtl ? '700 88px Amiri' : '400 88px Marcellus'];
+    if (rtl && marcellusDigits()) faces.push('400 88px Marcellus');
     Promise.all(faces.map(function (f) { return document.fonts.load(f); })).then(reveal, reveal);
   } catch (e) { reveal(); }
-  setTimeout(reveal, 3000);
+  setTimeout(reveal, 1500);
 
   // at= (a test) before the first screen is drawn, or it and the fasting card show the real day.
   if (first.at && !isNaN(Date.parse(first.at))) home.shift = Date.parse(first.at) - Date.now();
@@ -4645,6 +4717,7 @@
     show('settings');
     openSize();
   }
+  setTimeout(prepare, 4000);
   // From the engine starting the page to the first screen built (scripts parsed, fonts not yet necessarily).
   var timing = window.performance && performance.timing;
   var readyMs = Date.now() - (timing && timing.navigationStart ? timing.navigationStart : started);
@@ -4664,6 +4737,16 @@
   if (DEV) DEV.attach({
     changed: function () { showUpdate(); if (screen === set) refreshSettings(); },
     reload: function () { relaunch(); },
+    /** Behind another app with nothing playing and no prayer within three minutes: a new version may start there. */
+    quiet: function () {
+      var at = Date.now();
+      return document.hidden && Time.valid && !now.ctx && !Radio.wanted && dayAt(at).nextTime - at > 180000 &&
+        dayAt(at).times.every(function (x) { return Math.abs(x - at) > 180000; });
+    },
+    restart: function () {
+      try { sessionStorage.setItem('afnon-return', JSON.stringify({ home: true })); } catch (e) { /* */ }
+      location.reload();
+    },
     openStore: function () { openStore(); }
   });
 })();

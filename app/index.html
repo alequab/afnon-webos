@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <title>Afnon LG Lite</title>
-<!-- Home's faces start loading with the page, so the first screen shows sooner after the launch. -->
-<link rel="preload" href="fonts/alexandria_regular.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="fonts/alexandria_medium.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="fonts/amiri_bold.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="fonts/amiri_regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="css/afnon.css">
+<!-- Home's faces start loading with the page, so the first screen shows sooner after the launch. Not by rel=preload: from
+     the TV's own files its copies are not the ones the stylesheet uses, and every font was loaded twice. -->
+<script>
+['400 1em Alexandria', '500 1em Alexandria', '600 1em Alexandria', '400 1em Amiri', '700 1em Amiri', '400 1em Marcellus'].forEach(function (f) {
+  if (document.fonts) document.fonts.load(f).catch(function () { /* the start in app.js waits 1.5 s at most */ });
+});
+</script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute">
+<svg width="0" height="0" style="display:none">
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8V4.5M12 19.5V22.2M1.8 12H4.5M19.5 12H22.2M4.8 4.8L6.7 6.7M17.3 17.3L19.2 19.2M4.8 19.2L6.7 17.3M17.3 6.7L19.2 4.8"/></symbol>
   <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path class="fill" d="M16.6 7.4L13.9 13.9L7.4 16.6L10.1 10.1Z"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z M10 21h4"/></symbol>

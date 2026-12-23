@@ -108,8 +108,16 @@ body { background: var(--lapis9) var(--lattice); }
 #stage { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; }
 /* z-index 0: each screen keeps its own layers, so nothing on it (the radio card, the live video in full) shows over a
    list, the dim screen or the black one. */
-.screen { position: absolute; z-index: 0; top: 0; left: 0; width: 1920px; height: 1080px; display: none; }
-.screen.on { display: block; }
+/*
+ * A screen that isn't on waits outside the stage, laid out: opening it again only paints it. By transform, because
+ * display lays it all out again and visibility restyles everything in it (0.2 ms an element on the TV). While screens
+ * change (.still, app.js show) nothing moves by itself, as when they appeared out of display: none. It waits under the
+ * current screen (z-index), or each tile that moves there made layers of everything in the screens after it.
+ */
+.screen { position: absolute; z-index: -1; top: 0; left: 0; width: 1920px; height: 1080px; contain: strict; transform: translateX(-4000px); opacity: 0; }
+.screen.on { transform: none; z-index: 0; opacity: 1; }
+.t.still, .t.still::after, .still .sw i, .still .saved { transition: none; }
+.screen:not(.on) .bars i { animation: none; }
 .abs { position: absolute; }
 .row { display: flex; flex-direction: row; align-items: center; }
 .col { display: flex; flex-direction: column; }

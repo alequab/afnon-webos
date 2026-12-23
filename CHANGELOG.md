@@ -3,7 +3,7 @@
 All notable changes to Afnon LG Lite (Afnon for LG webOS, the LG Content Store app). Versions match `version`
 in `app/appinfo.json`.
 
-## [Unreleased]
+## [1.0.2] - 2026-12-23
 
 Most of it from Afnon LG (the launcher, 1.3 to 1.5), which has it from Afnon for Android; colours, verses and Indonesian from
 Afnon for Android itself.
@@ -22,10 +22,18 @@ Afnon for Android itself.
   **dim screen** shows: the next prayer, or the Quran's verses (Tanzil's text) in order, in order of revelation, or one a day.
 - **Bahasa Indonesia** (What's new and the hadith stay in English).
 - Oman's Quran radio.
-- **A GitHub edition** (`tools/build-dev.js`, `dev/boot.js`) for TVs in Developer Mode: the same app, with stable and test
-  versions in Settings, updates from GitHub and a log. The store's package holds none of it.
+- **A GitHub version** (`dev/boot.js`, `tools/build-dev.js`, `tools/publish.js`) for TVs in Developer Mode, without root: the
+  same app, which updates itself from this repository's `updates` branch. Settings → Version & updates has the Stable and Test
+  channels, and a log. A version that doesn't start gives way to the installed one. The store's package holds none of it.
 
 ### Changed
+- **Faster, from Afnon LG 1.6.1.** Measured on a 65UN7240 (webOS 5):
+  - Home shows 440 ms after the page starts, down from 569. Each font loads once instead of twice, and Home is laid out once.
+  - A screen opened before opens again with 10 to 29 ms of work, down from 42 to 82. It stays laid out beside the stage.
+    With every screen opened, the page uses 48 MB instead of 42.
+  - Hijri dates come from Umm al-Qura's table instead of the engine's calendar, in the page and in the service.
+    `tools/hijri-table.js` checks all 106,665 days.
+  - The day in detail gives its picture's 8 MB back when it closes. Packages carry smaller scripts.
 - The default radio station is Saudi Arabia's Holy Quran Radio. A station that is down gives way to the next.
 - The live video connects again by itself after 2, 5 and 10 s, then OK tries again.
 - Home's countdown is h:mm until the last 15 minutes; prayer times are larger; night mode is easier to read.
@@ -33,6 +41,8 @@ Afnon for Android itself.
 - With the TV's clock not set for a minute, Home says what is paused and opens the TV's settings.
 
 ### Fixed
+- Today's prayers: when the app opened straight into it, the words beside the times weren't in line. Indonesian's «BERIKUT» on
+  Home could lose its last letter at the largest text size.
 - An event a few seconds after another (the "time is ending" line after a reminder) was skipped, and spoken lines could overlap.
 - Moving quickly between stations or adhan voices could stop the one just chosen.
 - A stream that stops without an error is noticed after 20 s.

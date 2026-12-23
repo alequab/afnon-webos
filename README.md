@@ -61,19 +61,55 @@ LG في [مستودعه](https://github.com/alequab/afnon-webos/issues)، لا �
 - **٢٦٠ مدينة في ٤٩ دولة** تُختار بالمنطقة ثم الدولة ثم المدينة، ولكل مدينة طريقة الحساب ومذهب العصر المعتادان فيها
   وقواعد توقيتها الصيفي. تُحسب المواقيت على التلفاز نفسه.
 - **ما الجديد** في الإعدادات: تغييرات كل إصدار.
-- **لا حسابات ولا إعلانات ولا تتبّع.** الإذاعة والبث المباشر ومعرفة الإصدار الأحدث في المتجر (مرة في اليوم) وحدها
-  تستخدم الإنترنت.
+- **لا حسابات ولا إعلانات ولا تتبّع.** الإذاعة والبث المباشر والبحث عن إصدار أحدث وحدها تستخدم الإنترنت.
 
 ## التثبيت
 
 أفنون LG لايت قيد المراجعة عند LG، ولم يُنشر في متجر LG Content Store بعد. حين يُنشر، ابحث عن «Afnon LG Lite» في
 المتجر وثبّته منه مباشرة.
 
-**قبل ذلك، من GitHub:** نسخة بالمزايا نفسها لتلفاز في وضع المطوّر (Developer Mode)، خطواتها
-[بالإنجليزية](#development-install). يحذف التلفاز التطبيقات المثبّتة بهذه الطريقة عند انتهاء وضع المطوّر، فثبّت أفنون من
+### التثبيت من GitHub
+
+نسخة GitHub بالمزايا نفسها، وتحدّث نفسها. تعمل على تلفاز LG عادي في وضع المطوّر (Developer Mode)، ولا تحتاج root.
+تحتاج حساب مطوّر مجانيًا من [LG](https://webostv.developer.lge.com)، وحاسوبًا فيه [Node.js](https://nodejs.org) على
+شبكة التلفاز نفسها.
+
+1. على التلفاز: ثبّت تطبيق **Developer Mode** من متجر LG، وسجّل الدخول، وفعّل **Dev Mode Status**. يُعاد تشغيل التلفاز.
+2. افتح التطبيق مجددًا وفعّل **Key Server**. يظهر عنوان IP وعبارة المرور.
+3. نزّل ملف `.ipk` من [آخر إصدار](https://github.com/alequab/afnon-webos/releases/latest).
+4. على الحاسوب، في المجلد الذي فيه الملف، شغّل هذه الأوامر:
+
+</div>
+
+```powershell
+npm install -g @webos-tools/cli
+ares-setup-device --add lg -i host=<TV IP> -i port=9922 -i username=prisoner
+ares-novacom --device lg --getkey
+ares-install --device lg tv.afnon.lg_1.0.2_all.ipk
+```
+
+<div dir="rtl" lang="ar">
+
+يحذف التلفاز التطبيقات المثبّتة بهذه الطريقة عند انتهاء وضع المطوّر. مدّد مدته من تطبيق **Developer Mode**، وثبّت أفنون من
 المتجر حين يتوفر فيه.
 
-**التحديث:** يحدّث متجر LG التطبيق بنفسه إذا كان التحديث التلقائي مفعّلًا في التلفاز. وحين يصل إصدار أحدث إلى المتجر
+### التحديث
+
+**نسخة GitHub** تبحث عن إصدار جديد كل ست ساعات، وتنزّله وحدها، ويعمل عند فتح أفنون في المرة التالية. إذا لم يعمل
+الإصدار الجديد عاد أفنون وحده إلى النسخة المثبّتة. من **الإعدادات ← الإصدار والتحديث**:
+
+- **تحديث أفنون:** اضغط OK للبحث الآن.
+- **قناة التحديث:** «المستقرة» للإصدارات المكتملة. «التجريبية» تصلها التغييرات أولًا، ويبحث أفنون فيها كل ساعة، وقد يكون
+  فيها أخطاء.
+- **التنزيل التلقائي:** أوقفه إذا أردت أن تختار أنت وقت التنزيل.
+- **سجل مفصّل:** يسجّل الأزرار والشاشات أيضًا. يعمل وحده حين تختار «التجريبية».
+- **السجل:** آخر ما حدث في أفنون. يبقى على التلفاز ولا يُرسل. إذا وجدت خطأ فصوّر السجل وأرفق الصورة في
+  [بلاغ جديد](https://github.com/alequab/afnon-webos/issues/new).
+
+يحتاج بعض الإصدارات تثبيت ملف `.ipk` جديد، حين تتغيّر الأصوات أو الخطوط أو الخدمة التي تعمل في الخلفية. يخبرك أفنون
+بذلك في «تحديث أفنون».
+
+**نسخة متجر LG** يحدّثها المتجر إذا كان التحديث التلقائي مفعّلًا في التلفاز. وحين يصل إصدار أحدث إلى المتجر
 تظهر نقطة ذهبية على زر الإعدادات، وفي «ما الجديد» سطر يفتح متجر LG بزر OK لتحديث أفنون LG لايت منه.
 
 </div>
@@ -131,8 +167,7 @@ Works on LG TVs with webOS 5 or newer.
 - **Night mode.** The button next to Settings switches every screen to calmer, dimmer colours.
 - **Arabic with Western digits** draws the big numbers (clock, countdown, times) in the English font, Marcellus.
 - **What's new** in Settings lists each release's changes.
-- **Updates.** The LG Content Store updates Afnon (with the TV's automatic updates on). When the store has a newer
-  version, a gold dot shows on Settings, and What's new opens the LG Content Store with OK.
+- **Updates.** The LG Content Store updates the store version. The GitHub version [updates itself](#updates).
 - **Voluntary fasts.** A reminder after each prayer before a fast, with a hadith on its virtue; the days to Ramadan
   from 1 Rajab.
 - **The day in detail.** The forbidden times, chosen and necessity times, Duha, midnight and the last third of the
@@ -144,8 +179,8 @@ Works on LG TVs with webOS 5 or newer.
   keeps its own time-zone rules, summer time included. Times are calculated on the TV with
   [adhan-js](https://github.com/batoulapps/adhan-js), with [meypod/al-azan](https://github.com/meypod/al-azan)'s
   rules for Isha in Ramadan and for summer nights above 48°.
-- **No accounts, ads or tracking.** Only the radio, the live video and the daily look at the store's version use
-  the internet.
+- **No accounts, ads or tracking.** Only the radio, the live video and the look for a newer version use the
+  internet.
 
 ### How it differs from the Android version
 
@@ -165,34 +200,58 @@ webOS doesn't let an app replace the TV's Home screen or read the list of instal
 Afnon LG Lite is in LG's review and isn't in the LG Content Store yet. Once it is, search for **Afnon LG Lite** there on
 your TV and install it, then choose your city in Settings (gear icon) → Location.
 
-**Until then, from GitHub:** the same app for a TV in Developer Mode, by the steps below. The TV removes apps installed
-this way when Developer Mode ends, so install Afnon from the store once it is there.
+### Install from GitHub
 
-Each [GitHub release](https://github.com/alequab/afnon-webos/releases) also has the `.ipk`, with the adhan and
-spoken lines, for a development install (below): `ares-install --device lg tv.afnon.lg_<version>_all.ipk`.
-
-### Development install
-
-To install a development build instead of the store version, you need a free
-[LG developer account](https://webostv.developer.lge.com) and a Windows PC with
+The GitHub version has the same features and updates itself. It works on an ordinary LG TV in Developer Mode, without
+root. You need a free [LG developer account](https://webostv.developer.lge.com) and a computer with
 [Node.js](https://nodejs.org) 20 or newer on the same network as the TV.
 
-1. **On the TV:** from the LG Content Store, install **Developer Mode**, sign in with your LG developer
-   account, turn on **Dev Mode Status** (the TV restarts), then open it again and turn on **Key Server**. Note
-   the IP address and passphrase it shows.
-2. **LG's command-line tools:**
+1. On the TV, install **Developer Mode** from the LG Content Store and sign in. Turn on **Dev Mode Status**. The TV restarts.
+2. Open **Developer Mode** again and turn on **Key Server**. Note the IP address and the passphrase.
+3. Download the `.ipk` from the [latest release](https://github.com/alequab/afnon-webos/releases/latest).
+4. On the computer, in the folder with the `.ipk`, run these commands. The third one asks for the passphrase.
+
    ```powershell
    npm install -g @webos-tools/cli
    ares-setup-device --add lg -i host=<TV IP> -i port=9922 -i username=prisoner
-   ares-novacom --device lg --getkey     # type the passphrase from the Developer Mode app
+   ares-novacom --device lg --getkey
+   ares-install --device lg tv.afnon.lg_1.0.2_all.ipk
    ```
-3. **Afnon's tools,** from this folder:
+
+The TV removes apps installed this way when Developer Mode ends. Extend the time in the **Developer Mode** app, and install
+Afnon from the store once it is there.
+
+### Updates
+
+The GitHub version looks for a new version every six hours and downloads it by itself. The new version starts the next time
+Afnon opens. If it doesn't start, Afnon goes back to the installed version. **Settings → Version & updates** has these rows:
+
+- **Afnon updates.** Press OK to look now.
+- **Update channel.** **Stable** has the finished versions. **Test** gets changes first and may have bugs. Afnon looks there
+  every hour.
+- **Download by itself.** Turn it off to choose when to download.
+- **Detailed log.** It also records keys and screens. It turns on when you pick **Test**.
+- **Log.** What Afnon did last. The log stays on the TV and is never sent. To report a bug, take a photo of the log and add it
+  to a [new issue](https://github.com/alequab/afnon-webos/issues/new).
+
+When the sounds, the fonts or the background service change, a version needs the new `.ipk` installed. The **Afnon updates**
+row says so.
+
+The LG Content Store updates the store version when the TV's automatic updates are on. When the store has a newer version, a
+gold dot shows on Settings, and What's new opens the store with OK.
+
+### Development install
+
+To install your own build of the store version, first do steps 1, 2 and 4 of [Install from GitHub](#install-from-github) without
+`ares-install`. The scripts need Windows.
+
+1. **Afnon's tools,** from this folder:
    ```powershell
-   npm ci --prefix tools/npm             # adhan-js, the prayer-time library
+   npm ci --prefix tools/npm             # adhan-js, the prayer-time library, and terser
    .\tools\fetch-adhans.ps1              # the 16 adhan recordings (optional; without them the adhan is silent)
    .\tools\make-voice.ps1                # the spoken reminders, with Windows' Arabic voice (optional)
    ```
-4. **Build and install:**
+2. **Build and install:**
    ```powershell
    .\tools\pack.ps1 -Install -Launch
    ```
@@ -208,9 +267,11 @@ To install a development build instead of the store version, you need a free
   - `backup.qurango.net`
 - **The live video** asks `aloula.faulio.com` (Aloula's player) for a fresh stream address each time you start
   it, then plays from `live.kwikmotion.com`. Nothing is stored.
-- **Updates:** once a day Afnon reads `store.json` from this repository
+- **Updates, in the store version:** once a day Afnon reads `store.json` from this repository
   (`raw.githubusercontent.com/alequab/afnon-webos/main/store.json`), the version the LG Content Store has. It sends
   nothing but the request itself.
+- **Updates, in the GitHub version:** Afnon reads `stable.json` or `dev.json`, and downloads the version it names, from the
+  `updates` branch of this repository (`raw.githubusercontent.com`). The log stays on the TV.
 - **No analytics, crash reports or accounts.**
 
 ## Known issues
@@ -224,13 +285,13 @@ To install a development build instead of the store version, you need a free
 
 ## Development
 
-There's no build step. The page is plain ES5 for webOS 5's Chromium 68 engine, and the background service runs
+There's no build step for the source: `ares-package` only shrinks the scripts. The page is plain ES5 for webOS 5's Chromium 68 engine, and the background service runs
 on the TV's Node 8. Everything aims to stay fast on a weak TV:
 - No frameworks.
 - The countdown updates one text node a second.
 - Animation uses only transform and opacity.
-- Each screen is built once.
-- Home uses about 50 MB.
+- Each screen is built once, then kept laid out beside the stage, so it opens again in 10 to 30 ms.
+- Home shows about 0.45 s after the page starts, and uses about 42 MB (65UN7240, webOS 5).
 
 | Folder | What's in it |
 |---|---|
@@ -238,12 +299,30 @@ on the TV's Node 8. Everything aims to stay fast on a weak TV:
 | `service/` | The background service: schedules each next reminder and adhan with the TV's Activity Manager, shows the notices, plays the spoken lines |
 | `shared/` | `prayer.js` (cities, methods, times) and `text.js` (every string, in Arabic, English and Indonesian), used by both |
 | `tools/` | `pack.ps1`, `release.ps1` (the release and store package, with the sounds), `sync.ps1` (copies `shared/` and adhan-js into `app/` and `service/`), `fetch-adhans.ps1`, `make-voice.ps1`, `serve.js` (desktop preview on http://localhost:8719), `compare/` (checks the times against the Android app's adhan-java) |
-| `store.json` | The version the LG Content Store has; Afnon compares its own with it once a day. `inStore` says LG has published it: the GitHub edition then points there |
-| `dev/` | `boot.js`, only in the GitHub edition (`tools/build-dev.js`): stable and test versions, updates and the log |
+| `store.json` | The version the LG Content Store has; the store version compares its own with it once a day. `inStore` says LG has published it: the GitHub version then points there |
+| `dev/` | `boot.js`, only in the GitHub version: the update channels, updates and the log. `tools/build-dev.js` builds that version, and `tools/publish.js` publishes an update |
 
-**Releasing.** Bump `app/appinfo.json`, date the CHANGELOG, run `tools\release.ps1`, tag `vX.Y.Z`, attach
-`out\release\*.ipk` to the GitHub release, and upload the same `.ipk` to LG Seller Lounge. Once LG has published
-it, set `store.json` to the new version, with `"inStore": true`, and push: TVs then show the update notice.
+**Branches.** `main` has the released code. `dev` has the next version. `updates` has only the files that TVs download, and
+`tools/publish.js` writes it.
+
+**Publish a test version.** Commit on `dev`, push it, then run:
+
+```powershell
+node tools\publish.js 1.0.3-dev.1
+```
+
+TVs on **Test** get the version within the hour. Use the next number each time. TVs on **Stable** don't see it.
+
+**Release a version.**
+
+1. Set the version in `app/appinfo.json`, date the CHANGELOG, commit, and merge `dev` into `main`.
+2. If `service/`, the sounds or the fonts changed, raise `SERVICE` in `tools/build-dev.js` before you commit. Older packages
+   then ask for the new `.ipk`.
+3. Run `node tools\publish.js X.Y.Z`. TVs on both channels get it by themselves.
+4. Run `node tools\build-dev.js X.Y.Z --package`, tag `vX.Y.Z`, and attach `out\dev\*.ipk` to the GitHub release.
+5. For the LG Content Store, run `tools\release.ps1` and upload `out\release\*.ipk` to LG Seller Lounge. This package has no
+   update code, because LG approves each version.
+6. When LG has published it, set `store.json` to that version with `"inStore": true`, and push.
 
 **Test hooks.** Run `ares-launch --device lg tv.afnon.lg -p test=<kind>` to try something without waiting:
 - Kinds: `call`, `reminder`, `announce`, `voice`, `friday`, `ramadan`, `radio`, `screenoff`, `dream`, `update`, `mem`

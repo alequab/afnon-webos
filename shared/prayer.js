@@ -624,13 +624,42 @@
     return out;
   }
 
+  /**
+   * Umm al-Qura's month lengths from 1300 to 1600 AH, as ICU has them: three hex digits a year, one bit a month from
+   * Muharram, set for 30 days; UMM_FIRST is 1 Muharram 1300 in days since 1970. Asking Intl took 0.2 ms a date and 40 ms
+   * the first time on the TV. tools/hijri-table.js prints this table and checks every day of it against Intl.
+   */
+  var UMM_FIRST = -31826, UMM_YEAR = 1300, UMM = '5552ab9372b657636cb55aaa95649e95d2ba5b53aab4ba9652e2ad56db5a752f25e8ad16a56ab56b4da9b92b2564ba9b35a6d95d4' +
+    'da5d4aa955369752f46e96d46a953525d4bd9ba3b4b69b2aa554ada5d2da6d9eaae94d2ac564aea6d56ad55d4aa9352ba5b53a6b5' +
+    'ea9d52d29a554ad56daea6e4ed1da2aaa95a2da5b9bb27646c95552ab4dbaba5b4da9d52aa592d26d8ed2daad5aa5a4b4979372b6' +
+    '975d69d52c9592b25b4db9d55d2da5d4aa9554daad3aabd2bc4b89a9552d5adb6a6d4dc9d92aa69562ae56d36ab55aaa94d49d95d' +
+    '2ba5b55aad55a9a92e26e55dada6d46a5b27a4d4ad56db5a754f49e92d26a563566b5baab92b2568ba9b55aada5b4da9b52a9a536' +
+    '276575af26d46a95552ad4bd9ba574b69b52a9552da5d4daad96b2e95e2ac9692eaad56ad65d4ad1562bc5b53a6b5db2d64d29a55' +
+    '4ad96daea6e8ed1da4d4aa6a2da5b9b72b686d16554ab95b2ba5b5da9d52ca694e46e95d4daad5aaaa4d49b9374b6975d6ad52aa5' +
+    '94b2ab55bad95d2dc5d92b25555ab55b4ba97a2745593aab4d69d65d2ba5b4aa954ad15d2dd9da5b45a952d25b8b717656db6aaca' +
+    'a9652b15b2bb5b6daab94d46a8d52da9d55a755749f13e4aa965566b5baab94';
+  /** The year last asked for (its place in the table, first day, next year's first day): the search starts there. */
+  var ummY = 0, ummFrom = UMM_FIRST, ummTo = UMM_FIRST + ummDays(0);
+  function ummMonths(y) { return parseInt(UMM.substr(y * 3, 3), 16); }
+  function ummDays(y) { for (var b = ummMonths(y), n = 348; b; b &= b - 1) n++; return n; }
+  /** The date of a day (since 1970) from the table, or null outside it. */
+  function ummAlQura(day) {
+    while (day < ummFrom) { if (!ummY) return null; ummTo = ummFrom; ummFrom -= ummDays(--ummY); }
+    while (day >= ummTo) { if ((ummY + 2) * 3 > UMM.length) return null; ummFrom = ummTo; ummTo += ummDays(++ummY); }
+    var b = ummMonths(ummY), d = day - ummFrom, m = 0;
+    for (; d >= 29 + (b >> m & 1); m++) d -= 29 + (b >> m & 1);
+    return { day: d + 1, month: m, year: UMM_YEAR + ummY };
+  }
+
   var hijriFmt;
   /**
    * The Umm al-Qura date of a calendar day (month 0-based; the day may run past the month's end), as Android's ICU
-   * IslamicCalendar gives it: {day, month (0 = Muharram), year}. Where the engine has no Islamic calendars (Node 8's
-   * small ICU), the tabular (Kuwaiti) one, at most a day off.
+   * IslamicCalendar gives it: {day, month (0 = Muharram), year}. Outside the table's years the engine's own calendar;
+   * where it has none (Node 8's small ICU), the tabular (Kuwaiti) one, at most a day off.
    */
   function hijriOf(y, m, d) {
+    var known = ummAlQura(Math.floor(Date.UTC(y, m, d) / 86400000));
+    if (known) return known;
     try {
       if (hijriFmt === undefined) hijriFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric' });
       if (hijriFmt) {
@@ -801,10 +830,17 @@
   /** The six times for the local day containing ms (+ days), in a clock's zone; s: { method, madhab, adjust }. */
   function timesFor(s, clock, ms, days) {
     var w = clock.wall(clock.dayStart(ms, days || 0) + 12 * 3600000);
-    var city = clock.city;
-    return times(city.lat, city.lng, s.method || city.method, s.madhab, w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate(),
-      s.adjust, city.id);
+    var city = clock.city, method = s.method || city.method;
+    var y = w.getUTCFullYear(), m = w.getUTCMonth(), d = w.getUTCDate();
+    // The same few days are asked for every minute and on every screen: each is worked out once.
+    var key = [city.id, city.lat, city.lng, method, s.madhab, y, m, d, s.adjust].join();
+    if (!known[key]) {
+      if (++knownCount > 40) { known = {}; knownCount = 1; }
+      known[key] = times(city.lat, city.lng, method, s.madhab, y, m, d, s.adjust, city.id);
+    }
+    return known[key].slice();
   }
+  var known = {}, knownCount = 0;
 
   function qibla(lat, lng) {
     return adhan.Qibla(new adhan.Coordinates(lat, lng));

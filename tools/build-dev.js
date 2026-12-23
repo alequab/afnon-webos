@@ -1,5 +1,5 @@
 /*
- * Builds the GitHub edition from the same source as the store's:
+ * Builds the GitHub version from the same source as the store's:
  *   node tools/build-dev.js <version> [--package]        version: 1.0.2-dev.1 (test channel) or 1.0.2 (stable)
  *
  *   out/dev/app, out/dev/service   what goes in the package: dev/boot.js added, index.html starting through it
@@ -12,6 +12,8 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, execSync } = require('child_process');
+/** The minifier ares-package uses, so a download runs the same code as the package. */
+const { minify } = require('./npm/node_modules/terser');
 
 /** Raise it when the page needs a newer service, sound or font: older packages then ask for the new package. */
 const SERVICE = 1;
@@ -26,7 +28,8 @@ if (!m) { console.error('usage: node tools/build-dev.js <1.0.2-dev.1 | 1.0.2> [-
 const channel = m[2] ? 'dev' : 'stable';
 
 const root = path.join(__dirname, '..'), out = path.join(root, 'out', 'dev');
-const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+// Without a byte order mark: in a <style> it becomes part of the first selector, and the colours were lost.
+const read = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/^\uFEFF/, '');
 const once = (s, a, b) => {
   if (s.split(a).length !== 2) throw new Error('expected once in index.html: ' + a);
   return s.replace(a, () => b);
@@ -48,8 +51,13 @@ for (const d of ['app', 'service']) fs.rmSync(path.join(out, d), { recursive: tr
 copy(path.join(root, 'app'), path.join(out, 'app'), []);
 copy(path.join(root, 'service'), path.join(out, 'service'), ['state.json']);
 
+(async () => {
 let html = read('app/index.html');
-html = once(html, '<link rel="stylesheet" href="css/afnon.css">', '<link rel="stylesheet" href="css/afnon.css" id="css">');
+// The faces apart: a downloaded version replaces the stylesheet, and faces declared again there would load again.
+const css = read('app/css/afnon.css'), faces = css.match(/^@font-face .*\n/gm).join(''), rest = css.replace(/^@font-face .*\r?\n/gm, '');
+fs.writeFileSync(path.join(out, 'app', 'css', 'fonts.css'), faces);
+fs.writeFileSync(path.join(out, 'app', 'css', 'afnon.css'), rest);
+html = once(html, '<link rel="stylesheet" href="css/afnon.css">', '<link rel="stylesheet" href="css/fonts.css">\n<link rel="stylesheet" href="css/afnon.css" id="css">');
 html = once(html, SCRIPTS.map(n => '<script src="js/' + n + '.js"></script>').join('\n'),
   '<script>window.AFNON_BUILD = ' + JSON.stringify({ version, service: SERVICE, base: BASE, store: STORE }) + ';</script>\n<script src="js/boot.js"></script>');
 fs.writeFileSync(path.join(out, 'app', 'index.html'), html);
@@ -59,8 +67,8 @@ info.version = m[1];                                                       // we
 fs.writeFileSync(path.join(out, 'app', 'appinfo.json'), JSON.stringify(info, null, 2) + '\n');
 
 // The bundle's CSS sits in index.html, one folder above css/.
-const files = { css: read('app/css/afnon.css').replace(/url\(\.\.\//g, 'url(') };
-for (const n of SCRIPTS) files[n] = read('app/js/' + n + '.js');
+const files = { css: rest.replace(/url\(\.\.\//g, 'url(') };
+for (const n of SCRIPTS) files[n] = (await minify(read('app/js/' + n + '.js'))).code;
 const body = JSON.stringify({ version, files });
 let h = 0x811c9dc5;                                                        // FNV-1a, as dev/boot.js checks it
 for (let i = 0; i < body.length; i++) { h ^= body.charCodeAt(i); h = Math.imul(h, 0x01000193); }
@@ -83,5 +91,6 @@ console.log(channel + ' ' + version + ': bundle ' + Math.round(body.length / 102
 
 if (process.argv.includes('--package')) {
   for (const f of fs.readdirSync(out)) if (f.endsWith('.ipk')) fs.unlinkSync(path.join(out, f));
-  execSync('ares-package app service -o . --no-minify', { cwd: out, stdio: 'inherit' });
+  execSync('ares-package app service -o .', { cwd: out, stdio: 'inherit' });
 }
+})().catch(e => { console.error(e); process.exit(1); });

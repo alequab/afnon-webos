@@ -23,7 +23,7 @@ New-Item -ItemType Directory -Force $out | Out-Null
 Remove-Item (Join-Path $out '*.ipk') -ErrorAction SilentlyContinue
 robocopy (Join-Path $root 'app') $stage /E /NFL /NDL /NJH /NJS /NP | Out-Null
 robocopy (Join-Path $root 'service') $svc /E /XF state.json /NFL /NDL /NJH /NJS /NP | Out-Null
-ares-package.cmd $stage $svc -o $out --no-minify 2>&1 | Where-Object { $_ -match 'Create|Success|rror' }
+ares-package.cmd $stage $svc -o $out 2>&1 | Where-Object { $_ -match 'Create|Success|rror' }
 Remove-Item -Recurse -Force $stage, $svc
 $ipk = Get-ChildItem (Join-Path $out '*.ipk') | Select-Object -First 1
 "v$version  {0}  {1:N1} MB" -f $ipk.FullName, ($ipk.Length / 1MB)

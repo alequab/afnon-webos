@@ -16,7 +16,7 @@
   var BASE = LOCAL ? '/updates/' : BUILD.base, STORE = LOCAL ? '/updates/store.json' : BUILD.store;
   var K_SET = 'afnon-dev', K_BUNDLE = 'afnon-dev-bundle', K_TRY = 'afnon-dev-try', K_LOG = 'afnon-dev-log';
   var SCRIPTS = ['adhan', 'prayer', 'text', 'data', 'quran', 'app'];
-  var DAY = 86400000, STAYS_MS = 20000, LOG_LINES = 400;
+  var HOUR = 3600000, STAYS_MS = 20000, LOG_LINES = 400;
 
   function get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function put(k, v) {
@@ -40,7 +40,7 @@
   var set = get(K_SET) || {};
   var S = {
     channel: set.channel === 'stable' || set.channel === 'dev' ? set.channel : isDev(BUILD.version) ? 'dev' : 'stable',
-    auto: set.auto !== false, verbose: !!set.verbose, inStore: !!set.inStore, checked: +set.checked || 0, bad: String(set.bad || '')
+    auto: set.auto !== false, verbose: set.verbose == null ? isDev(BUILD.version) : !!set.verbose, inStore: !!set.inStore, checked: +set.checked || 0, bad: String(set.bad || '')
   };
   function save() { put(K_SET, S); }
 
@@ -60,7 +60,7 @@
   setInterval(flush, 10000);
   // Closed by the user or by Afnon itself: no crash, however short it was open.
   window.addEventListener('pagehide', function () { flush(); if (app) put(K_TRY, null); });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { flush(); swap(); } });
   window.addEventListener('error', function (e) {
     if (!e.message) return;
     log('ERROR ' + e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno + ')' +
@@ -76,7 +76,10 @@
     if (!b || !b.files || !parts(b.version) || b.channel !== S.channel || b.service > BUILD.service || b.version === S.bad) return false;
     return newer(b.version, BUILD.version) || (S.channel === 'stable' && isDev(BUILD.version) && !isDev(b.version));
   }
-  function nextVersion() { var b = get(K_BUNDLE); return usable(b) ? b.version : BUILD.version; }
+  /** What is known of the bundle on the TV, without its files: reading 200 KB for each row of Settings was slow. */
+  var kept = null;
+  function keep(b) { kept = b && b.files ? { version: b.version, channel: b.channel, service: b.service, files: true } : null; }
+  function nextVersion() { return usable(kept) ? kept.version : BUILD.version; }
 
   var running = BUILD.version, app = null, state = '', found = null;
 
@@ -85,12 +88,14 @@
     S.bad = running;
     save();
     put(K_BUNDLE, null);
+    keep(null);
     put(K_TRY, null);
     flush();
   }
 
   function start() {
     var b = get(K_BUNDLE), tries = +get(K_TRY) || 0;
+    keep(b);
     if (usable(b) && tries >= 3) { running = b.version; drop('it did not stay up ' + tries + ' times'); running = BUILD.version; b = null; }
     if (!usable(b)) {
       log('start ' + running + ' (package), ' + S.channel + ' channel');
@@ -116,6 +121,7 @@
     });
     // Inline scripts have run by now: the page says it is up by calling attach() at its very end.
     if (!app) { drop('it did not start'); location.reload(); return; }
+    if (!getComputedStyle(document.documentElement).getPropertyValue('--lapis9')) { drop('its colours are missing'); location.reload(); return; }
     setTimeout(function () { put(K_TRY, null); }, STAYS_MS);
   }
 
@@ -125,11 +131,25 @@
   function to(s) { state = s; changed(); }
   function busy() { return state === 'checking' || state === 'downloading'; }
 
+  /**
+   * Afnon left open behind other apps may stay for days: a version that is ready starts there, out of sight, a few
+   * seconds after Afnon is left. app.quiet() says no while anything plays and around a prayer.
+   */
+  function swap() {
+    setTimeout(function () {
+      if (state !== 'ready' || !S.auto || !app || !app.quiet()) return;
+      log('starting ' + nextVersion() + ' behind the other app');
+      flush();
+      app.restart();
+    }, 5000);
+  }
+
+  /** cb(text or null, HTTP status). */
   function getText(url, ms, cb) {
     var x = new XMLHttpRequest();
     x.open('GET', url);
     x.timeout = ms;
-    x.onload = function () { cb(x.status === 200 || (x.status === 0 && x.responseText) ? x.responseText : null); };
+    x.onload = function () { cb(x.status === 200 || (x.status === 0 && x.responseText) ? x.responseText : null, x.status); };
     x.onerror = x.ontimeout = function () { cb(null); };
     try { x.send(); } catch (e) { cb(null); }
   }
@@ -146,13 +166,13 @@
     var channel = S.channel;
     askStore();
     if (byHand) { S.bad = ''; to('checking'); }
-    getText(BASE + channel + '.json?t=' + Math.floor(Date.now() / 60000), 15000, function (body) {
+    getText(BASE + channel + '.json?t=' + Math.floor(Date.now() / 60000), 15000, function (body, status) {
       if (channel !== S.channel) return;                       // switched meanwhile: that look has its own answer
       var m = null;
       try { m = JSON.parse(body); } catch (e) { m = null; }
       if (!m || !parts(m.version) || !/^[\w.-]+\.json$/.test(m.file)) {
-        log('update check (' + channel + '): no answer');
-        return to(byHand ? 'offline' : nextVersion() !== running ? 'ready' : '');
+        log('update check (' + channel + '): ' + (status === 404 ? 'nothing published' : 'no answer'));
+        return to(byHand ? (status === 404 ? 'none' : 'offline') : nextVersion() !== running ? 'ready' : '');
       }
       S.checked = Date.now();
       save();
@@ -178,6 +198,12 @@
     });
   }
 
+  function look(now) {
+    var every = S.channel === 'dev' ? HOUR : 6 * HOUR;
+    if (now || Date.now() - S.checked >= every || Date.now() < S.checked) check(!!now);
+  }
+  setInterval(function () { if (app) look(false); }, HOUR);
+
   function download() {
     var m = found, channel = S.channel;
     if (!m || state === 'downloading') return;
@@ -192,9 +218,11 @@
         log('download of ' + m.version + ' failed: ' + (body == null ? 'no answer' : !whole ? 'damaged' : 'no room'));
         return to('failed');
       }
+      keep(b);
       put(K_TRY, null);
       log('downloaded ' + m.version + ', it starts next time');
       to('ready');
+      if (document.hidden) swap();
     });
   }
 
@@ -208,10 +236,13 @@
   function setChannel(c) {
     if (c === S.channel) return;
     S.channel = c;
+    // Whoever tests has the details ready when something goes wrong; the row below turns them off.
+    if (c === 'dev') S.verbose = true;
     S.bad = '';
     found = null;
     save();
     put(K_BUNDLE, null);
+    keep(null);
     put(K_TRY, null);
     log('channel: ' + c);
     state = '';
@@ -225,7 +256,7 @@
     var v = found ? ltr(found.version) : '';
     return ar ? {
       section: 'الإصدار والتحديث', update: 'تحديث أفنون',
-      help: { '': 'اضغط OK للبحث عن تحديث.', checking: 'جارٍ البحث…', latest: 'هذا أحدث إصدار.', available: 'الإصدار ' + v + ' متاح. اضغط OK لتنزيله.',
+      help: { '': 'اضغط OK للبحث عن تحديث.', checking: 'جارٍ البحث…', latest: 'هذا أحدث إصدار.', none: 'لا إصدار في هذه القناة بعد.', available: 'الإصدار ' + v + ' متاح. اضغط OK لتنزيله.',
         downloading: 'جارٍ تنزيل ' + v + '…', ready: 'الإصدار ' + ltr(nextVersion()) + ' جاهز. اضغط OK لتشغيله الآن.', offline: 'تعذّر الوصول إلى GitHub. حاول لاحقًا.',
         failed: 'تعذّر التنزيل. اضغط OK للمحاولة مجددًا.', 'package': 'الإصدار ' + v + ' يحتاج تثبيت الحزمة الجديدة من GitHub.' },
       channel: 'قناة التحديث', channels: ['المستقرة', 'التجريبية'], channelHelp: 'التجريبية تصلها التغييرات أولًا، وقد يكون فيها أخطاء.',
@@ -235,7 +266,7 @@
       log: 'السجل', logHelp: 'آخر ما حدث في أفنون. يبقى على هذا التلفاز ولا يُرسل.', show: 'عرض', keys: '▲▼ تمرير   ·   رجوع: إغلاق'
     } : {
       section: 'Version & updates', update: 'Afnon updates',
-      help: { '': 'Press OK to look for an update.', checking: 'Checking…', latest: 'This is the latest version.', available: 'Version ' + v + ' is available. Press OK to download it.',
+      help: { '': 'Press OK to look for an update.', checking: 'Checking…', latest: 'This is the latest version.', none: 'No version on this channel yet.', available: 'Version ' + v + ' is available. Press OK to download it.',
         downloading: 'Downloading ' + v + '…', ready: 'Version ' + ltr(nextVersion()) + ' is ready. Press OK to start it now.', offline: "Couldn't reach GitHub. Try again later.",
         failed: "The download didn't finish. Press OK to try again.", 'package': 'Version ' + v + ' needs the new package from GitHub installed.' },
       channel: 'Update channel', channels: ['Stable', 'Test'], channelHelp: 'Test gets changes first, and may have bugs.',
@@ -320,8 +351,8 @@
     screen: function (name) { closeLog(); if (S.verbose) log('screen ' + name); },
     /** Something for the user to do in the section: its dot. */
     waiting: function () { return state === 'ready' || state === 'available' || state === 'package'; },
-    /** Once a day, or now. */
-    look: function (now) { if (now || Date.now() - S.checked >= DAY || Date.now() < S.checked) check(!!now); },
+    /** Every hour on the test channel, every six on the stable one, or now. */
+    look: look,
     status: function () { return { running: running, next: nextVersion(), state: state, channel: S.channel, base: BASE, lines: lines }; }
   };
 

@@ -11,6 +11,8 @@
 - **ما يستخدم الإنترنت:** الإذاعة والبث المباشر حين تشغّلهما بنفسك، ومعرفة الإصدار الأحدث في متجر LG مرة في اليوم.
   هذه الطلبات تذهب إلى خوادم الإذاعات، ومنصة الأولى للبث، وGitHub لملف الإصدار، فترى تلك الخوادم عنوان IP الخاص
   بشبكتك كأي طلب على الإنترنت. لا يُرسَل معها أي شيء عنك.
+- **نسخة GitHub** تبحث عن إصدار جديد في GitHub كل ست ساعات، أو كل ساعة في القناة التجريبية، وتنزّله منه. السجل يبقى على التلفاز
+  ولا يُرسل.
 
 للأسئلة: [github.com/alequab/afnon-webos/issues](https://github.com/alequab/afnon-webos/issues)
 
@@ -32,7 +34,9 @@ analytics.
 
   Like any request on the internet, those servers see your network's IP address. Nothing about you or your TV
   is sent with them, and the app keeps no record of them.
+- **The GitHub version** looks for a new version on GitHub every six hours, or every hour on the Test channel, and downloads
+  it from there. Its log records what the app did, these checks included. The log stays on the TV and is never sent.
 
 Questions: [github.com/alequab/afnon-webos/issues](https://github.com/alequab/afnon-webos/issues)
 
-Maintained by alequab. Last updated 2026-10-31.
+Maintained by alequab. Last updated 2026-12-23.

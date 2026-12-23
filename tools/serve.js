@@ -1,5 +1,5 @@
 // Serves app/ on http://localhost:8719 for the desktop preview (node tools/serve.js). Local only.
-// The GitHub edition (tools/build-dev.js) is at /dev/, with its updates from out/dev/updates at /updates/.
+// The GitHub version (tools/build-dev.js) is at /dev/, with its updates from out/dev/updates at /updates/.
 'use strict';
 const http = require('http');
 const fs = require('fs');
