@@ -13,7 +13,9 @@ $version = (Get-Content (Join-Path $root 'app\appinfo.json') -Raw | ConvertFrom-
 foreach ($need in 'app\sounds\adhan\*.mp3', 'app\sounds\announce\*.wav') {
     if (-not (Test-Path (Join-Path $root $need))) { throw "No $need yet: run tools\fetch-adhans.ps1 and tools\make-voice.ps1 first" }
 }
-$stage = Join-Path $env:TEMP "afnon-lg-$version"
+# LG approves each version: the store's package must not hold the code that updates the GitHub edition by itself.
+if ((Test-Path (Join-Path $root 'app\js\boot.js')) -or (Select-String -Path (Join-Path $root 'app\index.html') -Pattern 'boot.js|AFNON_BUILD' -Quiet)) { throw 'dev/boot.js is in app\: not in a store package' }
+$stage = Join-Path $root "out\stage\afnon-lg-$version"
 $svc = "$stage-service"
 $out = Join-Path $root 'out\release'
 Remove-Item -Recurse -Force $stage, $svc -ErrorAction SilentlyContinue

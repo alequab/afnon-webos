@@ -5,6 +5,40 @@ in `app/appinfo.json`.
 
 ## [Unreleased]
 
+Most of it from Afnon LG (the launcher, 1.3 to 1.5), which has it from Afnon for Android; colours, verses and Indonesian from
+Afnon for Android itself.
+
+### Added
+- **Voluntary fasts:** Settings → Reminders → Fasting reminders (White Days, Dhul-Hijjah, Arafah, Tasu'a and Ashura, Six of
+  Shawwal, Mondays and Thursdays). A card with a hadith and its source after each prayer before the fast, a chip on Home,
+  and a toast over other apps.
+- **The day in detail,** from Today's prayers: the forbidden times, chosen and necessity times, Duha, midnight and the last
+  third of the night, in three looks, each window with its hadith.
+- Home counts the days to Ramadan from 1 Rajab.
+- **68 more cities, now 260 in 49 countries:** the Nordic countries (Denmark, Sweden, Norway, Finland, Iceland;
+  [#1](https://github.com/alequab/afnon-webos/issues/1)), 44 in Morocco on its Ministry of Habous's method, and eight in
+  Canada. Where Isha or Maghrib comes after midnight in summer, Home counts down to it.
+- Settings → Display: **screen and text size** (offered once on the first start), **seven colour schemes**, and what the
+  **dim screen** shows: the next prayer, or the Quran's verses (Tanzil's text) in order, in order of revelation, or one a day.
+- **Bahasa Indonesia** (What's new, the hadith and the day in detail stay in English).
+- Oman's Quran radio.
+- **A GitHub edition** (`tools/build-dev.js`, `dev/boot.js`) for TVs in Developer Mode: the same app, with stable and test
+  versions in Settings, updates from GitHub and a log. The store's package holds none of it.
+
+### Changed
+- The default radio station is Saudi Arabia's Holy Quran Radio. A station that is down gives way to the next.
+- The live video connects again by itself after 2, 5 and 10 s, then OK tries again.
+- Home's countdown is h:mm until the last 15 minutes; prayer times are larger; night mode is easier to read.
+- On an FHD TV (1280×720) the page is scaled to fit.
+- With the TV's clock not set for a minute, Home says what is paused and opens the TV's settings.
+
+### Fixed
+- An event a few seconds after another (the "time is ending" line after a reminder) was skipped, and spoken lines could overlap.
+- Moving quickly between stations or adhan voices could stop the one just chosen.
+- A stream that stops without an error is noticed after 20 s.
+- The language could change by itself when the TV opened the app with its own launch parameters.
+- The pointer: OK acts only on what is under it, and the wheel scrolls lists.
+
 ## [1.0.1] - 2026-10-31
 
 ### Changed

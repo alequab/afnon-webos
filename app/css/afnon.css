@@ -14,6 +14,7 @@
 
 /* Day: Tokens.java. */
 :root {
+  --ts: 1;
   --lapis9: #0C1B33; --lapis8: #12264A; --lapis7: #1A3360; --side: #0A1730; --callbg: #081224;
   --gold: #D8B46A; --gold2: #F0D79C; --ink: #EFE7D6; --mist: #9FB0CC;
   --line: rgba(239,231,214,0.25); --line-faint: rgba(239,231,214,0.1); --line-mid: rgba(239,231,214,0.5);
@@ -37,16 +38,63 @@
  */
 html.night {
   --lapis9: #0B0A08; --lapis8: #17140F; --lapis7: #221D16; --side: #090806; --callbg: #070605;
-  --gold: #84703F; --gold2: #93835C; --ink: #8F877A; --mist: #6A655C;
+  /* Mist #8C8679: 4.6:1 even on the radio card's raised lapis (#221D16); Afnon's #847E73 (4.9:1 on the ground,
+     was #6A655C, 3.4:1) fell to 4.15:1 there. */
+  --gold: #84703F; --gold2: #93835C; --ink: #8F877A; --mist: #8C8679;
   --line: rgba(143,135,122,0.22); --line-faint: rgba(143,135,122,0.1); --line-mid: rgba(143,135,122,0.45);
   --gold60: rgba(132,112,63,0.6); --gold45: rgba(132,112,63,0.45); --past: rgba(23,20,15,0.6);
   --scrim: rgba(11,10,8,0.94); --seg-focus: rgba(11,10,8,0.3); --bell-off: rgba(106,101,92,0.4);
   --focus-bg: #3A3022; --focus-fg: #CDB68A; --ring: #A8987A;
   --now-bg: #2A241B; --now-fg: #B0A27F;
   --card-bg: #221D16; --card-fg: #A99C80; --card-line: rgba(132,112,63,0.5); --card-btn-line: rgba(143,135,122,0.35);
-  --card-lbl: #84703F; --card-sub: #6A655C;
+  /* The card's label and secondary words at 4.6-4.8:1 on its #221D16 (were 3.5 and 2.9:1). */
+  --card-lbl: #9B8752; --card-sub: #8C8679;
   --dream-ink: #6A655C; --dream-dim: #4F4B44; --dream-next: #75684A; --dream-line: rgba(132,112,63,0.28);
   --lattice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cg fill='none' stroke='rgba(132,112,63,0.06)' stroke-width='1.5'%3E%3Crect x='28' y='28' width='40' height='40'/%3E%3Crect x='28' y='28' width='40' height='40' transform='rotate(45 48 48)'/%3E%3Cpath d='M0 48H20M76 48H96M48 0V20M48 76V96'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/*
+ * Colour schemes (Settings → Display → Colours), from Afnon's tokens.themes.json: only the ground, surfaces and secondary
+ * text change, each at the lightness of the lapis it replaces. Night mode keeps its own colours.
+ */
+html.th-emerald:not(.night) {
+  --lapis9: #003C1F; --lapis8: #004B28; --lapis7: #015C32; --side: #01381D; --callbg: #023018;
+  --mist: #A7C9B2; --past: rgba(0,75,40,0.6); --scrim: rgba(0,60,31,0.92); --seg-focus: rgba(0,60,31,0.15); --bell-off: rgba(153,184,163,0.4);
+  --focus-fg: #003C1F; --now-fg: #003C1F; --card-fg: #003C1F;
+  --card-line: rgba(0,35,15,0.6); --card-btn-line: rgba(0,35,15,0.35); --card-sub: #025931;
+  --lattice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cg fill='none' stroke='rgba(216,180,106,0.1)' stroke-width='1.5'%3E%3Crect x='28' y='28' width='40' height='40'/%3E%3Crect x='28' y='28' width='40' height='40' transform='rotate(45 48 48)'/%3E%3Cpath d='M0 48H20M76 48H96M48 0V20M48 76V96'/%3E%3C/g%3E%3C/svg%3E");
+}
+html.th-deep-emerald:not(.night) {
+  --lapis9: #012213; --lapis8: #00301D; --lapis7: #004027; --side: #001E10; --callbg: #01180C;
+  --mist: #97B8A5; --past: rgba(0,48,29,0.6); --scrim: rgba(1,34,19,0.92); --seg-focus: rgba(1,34,19,0.15); --bell-off: rgba(151,184,165,0.4);
+  --focus-fg: #012213; --now-fg: #012213; --card-fg: #012213;
+  --card-line: rgba(1,34,19,0.6); --card-btn-line: rgba(1,34,19,0.35); --card-sub: #335241;
+}
+html.th-turquoise:not(.night) {
+  --lapis9: #002A33; --lapis8: #013842; --lapis7: #044754; --side: #01262E; --callbg: #012026;
+  --mist: #8FB7C1; --past: rgba(1,56,66,0.6); --scrim: rgba(0,42,51,0.92); --seg-focus: rgba(0,42,51,0.15); --bell-off: rgba(143,183,193,0.4);
+  --focus-fg: #002A33; --now-fg: #002A33; --card-fg: #002A33;
+  --card-line: rgba(1,32,38,0.6); --card-btn-line: rgba(1,32,38,0.35); --card-sub: #045362;
+  --lattice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cg fill='none' stroke='rgba(216,180,106,0.08)' stroke-width='1.5'%3E%3Crect x='28' y='28' width='40' height='40'/%3E%3Crect x='28' y='28' width='40' height='40' transform='rotate(45 48 48)'/%3E%3Cpath d='M0 48H20M76 48H96M48 0V20M48 76V96'/%3E%3C/g%3E%3C/svg%3E");
+}
+html.th-burgundy:not(.night) {
+  --lapis9: #3A0F16; --lapis8: #51111D; --lapis7: #671826; --side: #360B12; --callbg: #2A0B0F;
+  --mist: #CAA4A6; --past: rgba(81,17,29,0.6); --scrim: rgba(58,15,22,0.92); --seg-focus: rgba(58,15,22,0.15); --bell-off: rgba(202,164,166,0.4);
+  --focus-fg: #3A0F16; --now-fg: #3A0F16; --card-fg: #3A0F16;
+  --card-line: rgba(52,10,17,0.6); --card-btn-line: rgba(52,10,17,0.35); --card-sub: #663C40;
+  --lattice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cg fill='none' stroke='rgba(216,180,106,0.08)' stroke-width='1.5'%3E%3Crect x='28' y='28' width='40' height='40'/%3E%3Crect x='28' y='28' width='40' height='40' transform='rotate(45 48 48)'/%3E%3Cpath d='M0 48H20M76 48H96M48 0V20M48 76V96'/%3E%3C/g%3E%3C/svg%3E");
+}
+html.th-plum:not(.night) {
+  --lapis9: #30142E; --lapis8: #431940; --lapis7: #562253; --side: #2C102B; --callbg: #230E21;
+  --mist: #C0A5BD; --past: rgba(67,25,64,0.6); --scrim: rgba(48,20,46,0.92); --seg-focus: rgba(48,20,46,0.15); --bell-off: rgba(192,165,189,0.4);
+  --focus-fg: #30142E; --now-fg: #30142E; --card-fg: #30142E;
+  --card-line: rgba(43,15,41,0.6); --card-btn-line: rgba(43,15,41,0.35); --card-sub: #5B3F58;
+}
+html.th-kiswa:not(.night) {
+  --lapis9: #1B1B1B; --lapis8: #272727; --lapis7: #353535; --side: #181818; --callbg: #121212;
+  --mist: #BCAD8F; --past: rgba(39,39,39,0.6); --scrim: rgba(27,27,27,0.92); --seg-focus: rgba(27,27,27,0.15); --bell-off: rgba(188,173,143,0.4);
+  --focus-fg: #1B1B1B; --now-fg: #1B1B1B; --card-fg: #1B1B1B;
+  --card-line: rgba(27,27,27,0.6); --card-btn-line: rgba(27,27,27,0.35); --card-sub: #4A4A4A;
 }
 
 html, body {
@@ -58,7 +106,9 @@ html, body {
 }
 body { background: var(--lapis9) var(--lattice); }
 #stage { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; }
-.screen { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; display: none; }
+/* z-index 0: each screen keeps its own layers, so nothing on it (the radio card, the live video in full) shows over a
+   list, the dim screen or the black one. */
+.screen { position: absolute; z-index: 0; top: 0; left: 0; width: 1920px; height: 1080px; display: none; }
 .screen.on { display: block; }
 .abs { position: absolute; }
 .row { display: flex; flex-direction: row; align-items: center; }
@@ -67,16 +117,19 @@ body { background: var(--lapis9) var(--lattice); }
 .ltr { direction: ltr; unicode-bidi: isolate; }
 svg { display: block; overflow: visible; }
 
-/* Type */
+/*
+ * Type. --ts is the viewer's text size (Settings → Display → Screen and text size: 1, 1.08 or 1.15): every size
+ * under 60px takes it; the clock, the countdown and the names in the arch are read across the room already.
+ */
 .ui { font-family: Alexandria, sans-serif; }
 .disp { font-family: Amiri, serif; }
-[lang=en] .disp { font-family: Marcellus, serif; }
+[dir=ltr] .disp { font-family: Marcellus, serif; }
 .dispb { font-family: Amiri, serif; font-weight: 700; }
-[lang=en] .dispb { font-family: Marcellus, serif; font-weight: 400; }
+[dir=ltr] .dispb { font-family: Marcellus, serif; font-weight: 400; }
 .sacred { font-family: Amiri, serif; font-weight: 400; color: var(--gold); }
 /* Arabic with Western digits: the big numbers in Marcellus, as in English; ص/م fall back to Amiri glyph by glyph. */
 .latn .num { font-family: Marcellus, Amiri, serif; }
-[lang=en] .caps { letter-spacing: 0.2em; text-transform: uppercase; }
+[dir=ltr] .caps { letter-spacing: 0.2em; text-transform: uppercase; }
 .mist { color: var(--mist); }
 .gold { color: var(--gold); }
 .gold2 { color: var(--gold2); }
@@ -121,14 +174,14 @@ svg { display: block; overflow: visible; }
 .arch.near path.edge { stroke: var(--gold2); stroke-width: 6; }
 .verse { font-size: 32px; line-height: 1.55; direction: rtl; }
 .archinfo { width: 520px; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.archinfo .lbl { font-size: 22px; line-height: 1.3; }
+.archinfo .lbl { font-size: calc(22px * var(--ts)); line-height: 1.3; }
 .archinfo .name { font-size: 88px; line-height: 1.15; color: var(--gold); white-space: nowrap; }
 .archinfo .count { font-size: 150px; line-height: 1; height: 150px; color: var(--ink); white-space: nowrap; contain: layout paint; }
 .archinfo .count.h { font-size: 120px; line-height: 150px; }
 /* In Marcellus the countdown spans the column from a start renderCountdown sets, so it never re-centres. */
-[lang=en] .archinfo .count, .latn .archinfo .count { align-self: stretch; text-align: left; }
+[dir=ltr] .archinfo .count, .latn .archinfo .count { align-self: stretch; text-align: left; }
 .archinfo .sub { color: var(--mist); }
-.archfoot { border-radius: 36px; border: 2px solid var(--gold60); background: transparent; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+.archfoot { border-radius: 36px; border: 2px solid var(--gold60); background: transparent; display: flex; align-items: center; justify-content: center; font-size: calc(26px * var(--ts)); }
 .archfoot::after { border-radius: 46px; }
 .archfoot svg { width: 30px; height: 30px; }
 [dir=rtl] .archfoot svg { margin-left: 14px; margin-right: 0; }
@@ -138,10 +191,15 @@ svg { display: block; overflow: visible; }
 .clock { font-size: 96px; line-height: 1; white-space: nowrap; }
 .clock .m { font-size: 0.4em; }
 .cell { position: absolute; box-sizing: border-box; height: 146px; padding: 16px 20px; border-radius: 14px; background: var(--lapis8); display: flex; flex-direction: column; }
-.cell .tag { flex: 1; font-size: 20px; }
-.cell .nm { font-size: 26px; line-height: 1.1; white-space: nowrap; }
-.cell .tm { font-size: 34px; line-height: 1.1; white-space: nowrap; }
-[lang=en].h12 .cell .tm { font-size: 30px; }
+.cell .tag { flex: none; min-height: 1.3em; line-height: 1.3; font-size: calc(20px * var(--ts)); }
+.cell .nm { font-size: calc(26px * var(--ts)); line-height: 1.2; white-space: nowrap; }
+/* The largest size (30 to 44px) at which the widest of the six times fits its cell (fitCells in app.js). */
+.cell .tm { margin-top: auto; font-size: var(--cell, 34px); line-height: 1.1; white-space: nowrap; }
+/* ص/م at 20px: nothing under the 20px floor (DESIGN.md). */
+.cell .tm .m { font-size: calc(20px * var(--ts)); }
+/* Night gold (#84703F) is 3.8-4.1:1, enough for large text only: the small gold words take the night Dawn Gold
+   (#93835C, 4.9-5.3:1). */
+html.night .cell.next .tag, html.night .cell.next .tm .m, html.night .preview .m { color: var(--gold2); }
 .cell.past { background: var(--past); color: var(--mist); }
 .cell.next { background: transparent; color: var(--gold); border: 3px solid var(--gold); padding: 13px 17px; }
 .cell.now { background: var(--now-bg); color: var(--now-fg); }
@@ -150,6 +208,32 @@ svg { display: block; overflow: visible; }
 .gear { width: 72px; height: 72px; border-radius: 36px; border: 2px solid var(--line); background: var(--lapis8); display: flex; align-items: center; justify-content: center; }
 .gear::after { border-radius: 46px; }
 .gear svg { width: 34px; height: 34px; }
+.hints { white-space: nowrap; font-size: calc(22px * var(--ts)); color: var(--mist); }
+[dir=rtl] .hints span + span { margin-right: 40px; }
+[dir=ltr] .hints span + span { margin-left: 40px; }
+.hints span:first-child { margin: 0; }
+
+/* The radio card, kept open on Home where the Android launcher had its apps. */
+.radio { box-sizing: border-box; width: 1064px; padding: 34px 40px 30px; border-radius: 24px; background: var(--lapis8); border: 2px solid var(--line); }
+.radio.on { border-color: var(--gold60); }
+.radio .title { font-size: calc(48px * var(--ts)); line-height: 1.15; }
+.radio .status { font-size: calc(24px * var(--ts)); color: var(--gold); }
+.radio .lbl { font-size: calc(20px * var(--ts)); color: var(--mist); }
+.radio .words { margin: 0 28px; flex: 1; min-width: 0; }
+.radio .btns { margin-top: 26px; height: 68px; position: relative; }
+.radio .note { margin-top: 20px; font-size: calc(20px * var(--ts)); color: var(--mist); }
+.rbtn { position: relative; display: inline-flex; align-items: center; height: 68px; box-sizing: border-box; padding: 0 32px 0 28px; border-radius: 34px; background: var(--lapis9); border: 2px solid var(--line); font-size: calc(24px * var(--ts)); vertical-align: top; }
+.rbtn::after { border-radius: 44px; }
+.rbtn svg { width: 26px; height: 26px; }
+.rbtn .gap { width: 12px; }
+[dir=rtl] .rbtn + .rbtn { margin-right: 16px; }
+[dir=ltr] .rbtn + .rbtn { margin-left: 16px; }
+
+/* The round header buttons say their name under them while they have the focus. */
+.gname { position: absolute; top: 80px; white-space: nowrap; font-size: calc(20px * var(--ts)); line-height: 1.3; color: var(--ink); opacity: 0; pointer-events: none; }
+[dir=rtl] .gname { left: 0; }
+[dir=ltr] .gname { right: 0; }
+.gear.f .gname, .iconly.f .gname { opacity: 1; }
 /* A newer version in the LG Content Store: a gold dot on Settings (its outer corner) and on What's new. */
 .upd::before { content: ''; position: absolute; top: 2px; width: 16px; height: 16px; border-radius: 8px; background: var(--gold); }
 [dir=rtl] .upd::before { left: 2px; }
@@ -159,44 +243,24 @@ svg { display: block; overflow: visible; }
 [dir=ltr] .nav.upd::before { right: 24px; }
 /* Until the TV's clock is set (after a power cut): no clock, dates or prayer times, which would be wrong. */
 #home.notime .when, #home.notime .cell { visibility: hidden; }
-.hints { white-space: nowrap; font-size: 22px; color: var(--mist); }
-[dir=rtl] .hints span + span { margin-right: 40px; }
-[dir=ltr] .hints span + span { margin-left: 40px; }
-.hints span:first-child { margin: 0; }
-
-/* The radio card, kept open on Home where the Android launcher had its apps. */
-.radio { box-sizing: border-box; width: 1064px; padding: 34px 40px 30px; border-radius: 24px; background: var(--lapis8); border: 2px solid var(--line); }
-.radio.on { border-color: var(--gold60); }
-.radio .title { font-size: 48px; line-height: 1.15; }
-.radio .status { font-size: 24px; color: var(--gold); }
-.radio .lbl { font-size: 20px; color: var(--mist); }
-.radio .words { margin: 0 28px; flex: 1; min-width: 0; }
-.radio .btns { margin-top: 26px; height: 68px; position: relative; }
-.radio .note { margin-top: 20px; font-size: 20px; color: var(--mist); }
-.rbtn { position: relative; display: inline-flex; align-items: center; height: 68px; box-sizing: border-box; padding: 0 32px 0 28px; border-radius: 34px; background: var(--lapis9); border: 2px solid var(--line); font-size: 24px; vertical-align: top; }
-.rbtn::after { border-radius: 44px; }
-.rbtn svg { width: 26px; height: 26px; }
-.rbtn .gap { width: 12px; }
-[dir=rtl] .rbtn + .rbtn { margin-right: 16px; }
-[dir=ltr] .rbtn + .rbtn { margin-left: 16px; }
 
 /* Live from Makkah and Madinah: the header pill, and the panel and its bar in the strip's and radio card's place. */
-.livepill { height: 72px; padding: 0 28px 0 24px; font-size: 24px; white-space: nowrap; }
+.livepill { height: 72px; padding: 0 28px 0 24px; font-size: calc(24px * var(--ts)); white-space: nowrap; }
 .livepill::after { border-radius: 46px; }
 .livepill svg { width: 30px; height: 30px; }
 .livepill .gap { width: 12px; }
 .livepanel, .livebar { display: none; }
 #home.living .livepanel { display: block; }
 #home.living .livebar { display: flex; align-items: center; }
-#home.living .cell, #home.living .radio { display: none; }
+#home.living .cell, #home.living .radio, #home.living .fchip { display: none; }
 .livepanel { border-radius: 24px; overflow: hidden; background: #000; border: 2px solid var(--gold60); box-sizing: border-box; }
 .livepanel video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; }
-.livepanel .msg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 30px; color: var(--mist); }
+.livepanel .msg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: calc(30px * var(--ts)); color: var(--mist); }
 .livepanel.full { z-index: 1; top: 0 !important; left: 0 !important; right: 0 !important; width: 1920px !important; height: 1080px !important; border: 0; border-radius: 0; }
-.fullhint { position: absolute; left: 0; right: 0; bottom: 48px; text-align: center; font-size: 26px; color: #fff; text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity 400ms; pointer-events: none; }
+.fullhint { position: absolute; left: 0; right: 0; bottom: 48px; text-align: center; font-size: calc(26px * var(--ts)); color: #fff; text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity 400ms; pointer-events: none; }
 .fullhint.on { opacity: 1; }
-.livebar .words { flex: 1; min-width: 0; font-size: 24px; color: var(--gold); }
-.livebar .rbtn { height: 60px; font-size: 22px; flex: none; }
+.livebar .words { flex: 1; min-width: 0; font-size: calc(24px * var(--ts)); color: var(--gold); }
+.livebar .rbtn { height: 60px; font-size: calc(22px * var(--ts)); flex: none; }
 .livebar .rbtn svg { width: 24px; height: 24px; }
 
 /* Radio bars: rest as steps; playing, they breathe (scaleY only). */
@@ -211,12 +275,39 @@ svg { display: block; overflow: visible; }
 @keyframes breathe { from { transform: scaleY(0.2); } to { transform: scaleY(0.85); } }
 
 /* Reminder card (Home, mode "approach"). */
-.card { box-sizing: border-box; width: 680px; padding: 32px 36px; border-radius: 24px; background: var(--card-bg); border: 6px solid var(--card-line); color: var(--card-fg); }
-.card .lbl { font-size: 20px; color: var(--card-lbl); }
-.card .title { font-size: 52px; line-height: 1.15; }
-.card .sub { font-size: 24px; color: var(--card-sub); margin-top: 6px; }
+/* Over the live video in full (1) too: it holds the keys. */
+.card { z-index: 3; box-sizing: border-box; width: 680px; padding: 32px 36px; border-radius: 24px; background: var(--card-bg); border: 6px solid var(--card-line); color: var(--card-fg); }
+.card .lbl { font-size: calc(20px * var(--ts)); color: var(--card-lbl); }
+.card .title { font-size: calc(52px * var(--ts)); line-height: 1.15; }
+.card .sub { font-size: calc(24px * var(--ts)); color: var(--card-sub); margin-top: 6px; }
 .card .btns { margin-top: 24px; height: 68px; }
-.cbtn { position: relative; display: inline-flex; align-items: center; height: 68px; box-sizing: border-box; padding: 0 32px; border-radius: 34px; font-size: 24px; vertical-align: top; }
+/* The fasting card: icon and words in a row, the day among its days as dots, the hadith, then the date and suhoor. */
+.fastcard .frow { display: flex; align-items: center; }
+.fastcard .ficon { flex: none; color: var(--card-fg); }
+.fastcard .fwords { flex: 1; min-width: 0; }
+[dir=rtl] .fastcard .fwords { margin-right: 24px; }
+[dir=ltr] .fastcard .fwords { margin-left: 24px; }
+.fastcard .title { font-size: calc(46px * var(--ts)); margin-top: 4px; }
+[dir=rtl] .fastcard .title { margin-top: 20px; line-height: 1.25; }
+[dir=ltr] .fastcard .title { font-size: calc(40px * var(--ts)); }
+.fastcard.quiet .title { font-size: calc(38px * var(--ts)); }
+.fdots { display: flex; margin-top: 10px; }
+.fdots i { display: block; width: 12px; height: 12px; border-radius: 6px; box-sizing: border-box; border: 2px solid var(--card-btn-line); }
+.fdots i.on { background: var(--card-fg); border-color: var(--card-fg); }
+[dir=rtl] .fdots i + i { margin-right: 8px; }
+[dir=ltr] .fdots i + i { margin-left: 8px; }
+.frule { height: 1px; background: var(--card-btn-line); margin-top: 20px; }
+.fquote { margin-top: 14px; font-size: calc(22px * var(--ts)); line-height: 1.5; }
+[dir=rtl] .fquote { font-family: Amiri, serif; font-size: calc(30px * var(--ts)); }
+.fsrc { margin-top: 4px; font-size: calc(20px * var(--ts)); color: var(--card-sub); }
+.fboth { margin-top: 10px; font-size: calc(22px * var(--ts)); color: var(--card-lbl); }
+.fbothsrc { font-size: calc(20px * var(--ts)); color: var(--card-sub); }
+.flast { display: flex; align-items: center; margin-top: 16px; font-size: calc(22px * var(--ts)); }
+.flast .fdate { flex: 1; color: var(--card-sub); }
+.flast .fpill { padding: 6px 18px; border-radius: 999px; border: 2px solid var(--card-btn-line); }
+/* Arafah, the day of the year, has the gold border. */
+.fastcard.arafah { border-color: var(--gold); }
+.cbtn { position: relative; display: inline-flex; align-items: center; height: 68px; box-sizing: border-box; padding: 0 32px; border-radius: 34px; font-size: calc(24px * var(--ts)); vertical-align: top; }
 .cbtn::after { border-radius: 44px; }
 .cbtn.fill { background: var(--lapis9); color: var(--ink); }
 .cbtn.line { border: 2px solid var(--card-btn-line); color: var(--card-fg); }
@@ -229,10 +320,11 @@ svg { display: block; overflow: visible; }
 .dayrow::after { border-radius: 26px; }
 .dayrow.past { background: var(--past); color: var(--mist); }
 .dayrow.now { background: var(--now-bg); color: var(--now-fg); }
-.dayrow .nm { flex: 1; font-size: 32px; }
+.dayrow .nm { flex: 1; font-size: calc(32px * var(--ts)); }
 .dayrow.now .nm, .dayrow.f .nm { font-weight: 600; }
-.dayrow .st { font-size: 22px; opacity: 0.85; margin: 0 20px; white-space: nowrap; }
-.dayrow .tm { font-size: 40px; min-width: 120px; white-space: nowrap; text-align: end; }
+.dayrow .st { font-size: calc(22px * var(--ts)); opacity: 0.85; margin: 0 20px; white-space: nowrap; }
+html.night .dayrow .st { opacity: 1; }
+.dayrow .tm { font-size: calc(40px * var(--ts)); min-width: 120px; white-space: nowrap; text-align: end; }
 [dir=rtl] .dayrow .tm { text-align: left; }
 [dir=ltr] .dayrow .tm { text-align: right; }
 .dayrow .bell { width: 56px; height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
@@ -245,13 +337,13 @@ svg { display: block; overflow: visible; }
 .dayrow.now .bell.off { color: var(--now-fg); }
 .dayrow.f .bell.off { color: var(--focus-fg); }
 .qpanel { box-sizing: border-box; width: 400px; height: 698px; padding: 28px 32px; border-radius: 24px; background: var(--lapis8); display: flex; flex-direction: column; align-items: center; text-align: center; }
-.qpanel .lbl { align-self: stretch; font-size: 22px; color: var(--mist); }
+.qpanel .lbl { align-self: stretch; font-size: calc(22px * var(--ts)); color: var(--mist); }
 [dir=rtl] .qpanel .lbl { text-align: right; }
 [dir=ltr] .qpanel .lbl { text-align: left; }
 .qpanel .deg { font-size: 64px; line-height: 1; color: var(--gold); margin-top: 14px; }
-.qpanel .dir { font-size: 24px; margin-top: 14px; }
-.qpanel .hint { font-size: 20px; line-height: 1.4; color: var(--mist); margin-top: 14px; }
-.roombtn { border-radius: 32px; background: var(--lapis7); display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.qpanel .dir { font-size: calc(24px * var(--ts)); margin-top: 14px; }
+.qpanel .hint { font-size: calc(20px * var(--ts)); line-height: 1.4; color: var(--mist); margin-top: 14px; }
+.roombtn { border-radius: 32px; background: var(--lapis7); display: flex; align-items: center; justify-content: center; font-size: calc(22px * var(--ts)); }
 .roombtn::after { border-radius: 42px; }
 .dial .ring { fill: var(--lapis9); stroke: var(--line); stroke-width: 2; }
 .dial .ring2 { fill: none; stroke: var(--line-faint); stroke-width: 1.5; }
@@ -270,40 +362,43 @@ svg { display: block; overflow: visible; }
 /* ---------------------------------------------------------------- Settings */
 #settings { background: var(--lapis9); }
 .side { position: absolute; top: 0; width: 560px; height: 1080px; background: var(--side); }
-.nav { width: 424px; height: 76px; border-radius: 14px; padding: 0 24px; display: flex; align-items: center; font-size: 26px; color: var(--mist); border: 2px solid transparent; }
+.nav { width: 424px; height: 76px; border-radius: 14px; padding: 0 24px; display: flex; align-items: center; font-size: calc(26px * var(--ts)); color: var(--mist); border: 2px solid transparent; }
 .nav::after { border-radius: 24px; }
 .nav.open { background: var(--lapis8); border-color: var(--gold); color: var(--ink); }
 .srow { width: 1184px; height: 88px; border-radius: 16px; background: var(--lapis8); padding: 0 28px; display: flex; align-items: center; }
 .srow::after { border-radius: 26px; }
 .srow .words { flex: 1; min-width: 0; }
-.srow .lb { font-size: 26px; font-weight: 500; line-height: 1.25; }
-.srow .hp { padding: 0.15em 0 0.3em; margin: -0.15em 0 -0.3em; font-size: 20px; line-height: 1.35; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srow .lb { font-size: calc(26px * var(--ts)); font-weight: 500; line-height: 1.25; }
+.srow .hp { padding: 0.15em 0 0.3em; margin: -0.15em 0 -0.3em; font-size: calc(20px * var(--ts)); line-height: 1.35; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .srow .ctl { display: flex; align-items: center; flex: none; }
+/* Night's ink is already dim: at 75% the help fell to 3.45:1 (4.5 is the floor for small words). */
+html.night .srow .hp { opacity: 0.93; }
 [dir=rtl] .srow .ctl { margin-right: 24px; }
 [dir=ltr] .srow .ctl { margin-left: 24px; }
-.srow .val { font-size: 24px; white-space: nowrap; }
+.srow .val { font-size: calc(24px * var(--ts)); white-space: nowrap; }
 .srow .chev { width: 22px; height: 22px; margin: 0 0 0 12px; }
 [dir=rtl] .srow .chev { margin: 0 12px 0 0; }
 .seg { display: flex; padding: 6px; border-radius: 30px; background: var(--lapis9); }
 .srow.f .seg { background: var(--seg-focus); }
-.seg span { display: flex; align-items: center; height: 52px; padding: 0 24px; border-radius: 26px; font-size: 22px; color: var(--mist); box-sizing: border-box; white-space: nowrap; }
+.seg span { display: flex; align-items: center; height: 52px; padding: 0 24px; border-radius: 26px; font-size: calc(22px * var(--ts)); color: var(--mist); box-sizing: border-box; white-space: nowrap; }
 .srow.f .seg span { color: var(--focus-fg); }
 [dir=rtl] .seg span + span { margin-right: 6px; }
 [dir=ltr] .seg span + span { margin-left: 6px; }
 .seg span.on { background: var(--now-bg); color: var(--now-fg); }
 .srow.f .seg span.on { background: var(--lapis9); color: var(--ink); border: 3px solid var(--ink); padding: 0 21px; }
-.step { width: 48px; height: 48px; border-radius: 24px; background: var(--lapis7); color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 26px; }
-.stepv { min-width: 150px; text-align: center; font-size: 26px; margin: 0 18px; }
+.step { width: 48px; height: 48px; border-radius: 24px; background: var(--lapis7); color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: calc(26px * var(--ts)); }
+.stepv { min-width: 150px; text-align: center; font-size: calc(26px * var(--ts)); margin: 0 18px; }
 /* A row being edited (OK on a choice or a stepper): a lapis ring round its control on the gold row. */
 .ctl.editing { border-radius: 34px; box-shadow: 0 0 0 3px var(--lapis9); padding: 6px; margin-top: -6px; margin-bottom: -6px; }
 /* ✓ Saved on Settings' hint line, for 2 s after a change. */
-.saved { font-size: 22px; font-weight: 500; color: var(--gold); opacity: 0; transition: opacity 200ms; white-space: nowrap; }
+.saved { font-size: calc(22px * var(--ts)); font-weight: 500; color: var(--gold); opacity: 0; transition: opacity 200ms; white-space: nowrap; }
 .saved.on { opacity: 1; }
 .sw { position: relative; width: 88px; height: 48px; border-radius: 24px; background: var(--lapis7); }
 .sw i { position: absolute; top: 6px; width: 36px; height: 36px; border-radius: 18px; background: var(--mist); transition: transform 120ms cubic-bezier(.2,.8,.2,1); }
 [dir=ltr] .sw i { left: 6px; }
 [dir=rtl] .sw i { right: 6px; }
-.sw.on { background: var(--gold); }
+/* On is plaster: gold means focus (DESIGN.md). */
+.sw.on { background: var(--ink); }
 .sw.on i { background: var(--lapis9); }
 [dir=ltr] .sw.on i { transform: translateX(40px); }
 [dir=rtl] .sw.on i { transform: translateX(-40px); }
@@ -312,58 +407,109 @@ svg { display: block; overflow: visible; }
 /* What's new: a read-only page in the rows' place; a soft gold outline while it has focus. */
 .news { box-sizing: border-box; padding: 28px 36px; border-radius: 16px; background: var(--lapis8); border: 2px solid transparent; overflow: hidden; scroll-behavior: smooth; }
 .news.f { border-color: var(--gold60); }
-.news .nhead { font-size: 26px; font-weight: 500; line-height: 1.3; }
+.news .nhead { font-size: calc(26px * var(--ts)); font-weight: 500; line-height: 1.3; }
 .news .nhead ~ .nhead { margin-top: 28px; }
-.news .nline { font-size: 24px; line-height: 1.4; margin-top: 10px; }
+.news .nline { font-size: calc(24px * var(--ts)); line-height: 1.4; margin-top: 10px; }
 /* The LG Content Store has a newer version: first, in gold, apart from the releases below. */
 .news .nupd { color: var(--gold); padding-bottom: 24px; margin-bottom: 28px; border-bottom: 2px solid var(--gold60); }
 .preview { box-sizing: border-box; width: 424px; height: 124px; padding: 20px 24px; border-radius: 16px; background: var(--lapis8); }
+.preview .m { font-size: calc(20px * var(--ts)); }
 
 /* The list chooser. */
 .chooser { width: 900px; padding: 40px 48px 32px; }
-.chooser .head { font-size: 44px; line-height: 1.2; color: var(--gold); }
+.chooser .head { font-size: calc(44px * var(--ts)); line-height: 1.2; color: var(--gold); }
 .chooser .view { position: relative; margin: 10px -10px 0; padding: 10px; overflow: hidden; }
 .chooser .list { position: relative; transition: transform 160ms cubic-bezier(.2,.8,.2,1); }
-.item { position: relative; height: 68px; border-radius: 14px; padding: 0 24px; display: flex; align-items: center; font-size: 26px; margin-bottom: 6px; }
+.item { position: relative; height: 68px; border-radius: 14px; padding: 0 24px; display: flex; align-items: center; font-size: calc(26px * var(--ts)); margin-bottom: 6px; }
 /* The ring sits in the 6px gap, and the focused item above its neighbours, so a chosen item below never covers it. */
 .item::after { border-radius: 20px; top: -5px; left: -5px; right: -5px; bottom: -5px; }
 .item.f { z-index: 1; }
-.item.chosen { background: var(--lapis7); color: var(--gold); font-weight: 500; }
+/* Only focus fills a row; the current choice is gold words and a check at the end. */
+.item .itxt { flex: 1; min-width: 0; }
+.item .ichk { flex: none; display: none; }
+.item.chosen { color: var(--gold); font-weight: 500; }
+.item.chosen .ichk { display: block; }
 
 /* ---------------------------------------------------------------- screen off and the dim screen */
-.veil { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: #000; display: none; overflow: hidden; }
+.veil { z-index: 3; position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: #000; display: none; overflow: hidden; }
 .veil.on { display: block; }
+/* Under the dim or black screen the radio's bars rest: nobody sees them, and each frame costs the TV work. */
+#stage.veiled .screen .bars i { animation: none; }
 /* ScreenOffActivity: bars and the note, centred, fading after 6 s. */
 .offcol { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity 1500ms linear; }
 .offcol .bars { color: var(--dream-dim); }
-.offnote { margin-top: 20px; font-size: 24px; line-height: 1.5; color: var(--dream-ink); text-align: center; white-space: pre-line; }
+.offnote { margin-top: 20px; font-size: calc(24px * var(--ts)); line-height: 1.5; color: var(--dream-ink); text-align: center; white-space: pre-line; }
 /* AfnonDream: a 440×640 group pinned to the physical top-left and moved by transform; ink, dim and next. */
-.dgroup { position: absolute; top: 0; left: 0; width: 440px; height: 640px; transition: opacity 800ms ease; will-change: transform, opacity; }
+.dgroup { position: absolute; top: 0; left: 0; width: 440px; height: 640px; transform-origin: 0 0; transition: opacity 800ms ease; will-change: transform, opacity; }
 .dline { position: absolute; top: 0; left: 0; }
 .dline path { fill: none; stroke: var(--dream-line); stroke-width: 2; }
 .dcol { position: absolute; top: 190px; left: 20px; width: 400px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+/* With a fast's two lines the column starts higher and the rule is tighter, so the radio row stays in the arch. */
+.dcol.fast { top: 170px; }
+.dcol.fast .drule { margin: 18px 0 12px; }
+.dcol.fast .drow { margin-top: 14px; }
 .dclock { font-size: 128px; line-height: 1; color: var(--dream-ink); white-space: nowrap; }
 .dclock .m { font-size: 0.35em; }
-.ddate { margin-top: 10px; font-size: 24px; color: var(--dream-dim); }
+.ddate { margin-top: 10px; font-size: calc(24px * var(--ts)); color: var(--dream-dim); }
+.dfast { margin-top: 14px; font-size: calc(22px * var(--ts)); line-height: 1.4; text-align: center; white-space: nowrap; color: var(--dream-next); }
+.dfrow { display: flex; align-items: center; justify-content: center; }
+[dir=rtl] .dfrow svg { margin-left: 10px; }
+[dir=ltr] .dfrow svg { margin-right: 10px; }
+.dsuhoor { margin-top: 6px; color: var(--dream-dim); }
 .drule { width: 80px; height: 1px; margin: 28px 0 18px; background: var(--dream-line); }
-.dnext { margin-top: 10px; font-size: 28px; color: var(--dream-next); white-space: nowrap; }
-.dleft { margin-top: 10px; font-size: 24px; color: var(--dream-dim); }
+.dnext { margin-top: 10px; font-size: calc(28px * var(--ts)); color: var(--dream-next); white-space: nowrap; }
+.dleft { margin-top: 10px; font-size: calc(24px * var(--ts)); color: var(--dream-dim); }
 .drow { margin-top: 22px; display: flex; align-items: center; }
 .drow .bars { color: var(--dream-next); }
-.dradio { font-size: 22px; color: var(--dream-dim); white-space: nowrap; }
+.dradio { font-size: calc(22px * var(--ts)); color: var(--dream-dim); white-space: nowrap; }
 [dir=rtl] .dradio { margin-right: 12px; }
 [dir=ltr] .dradio { margin-left: 12px; }
 
 /* ---------------------------------------------------------------- the call (NowActivity) */
 #now { background: var(--callbg); }
 #now .col { position: absolute; width: 640px; align-items: center; text-align: center; }
-#now .verse2 { font-size: 54px; line-height: 1.4; color: var(--gold); direction: rtl; }
-#now .lbl { font-size: 22px; color: var(--mist); margin-top: 32px; }
+#now .verse2 { font-size: calc(54px * var(--ts)); line-height: 1.4; color: var(--gold); direction: rtl; }
+#now .lbl { font-size: calc(22px * var(--ts)); color: var(--mist); margin-top: 32px; }
 #now .name { font-size: 128px; line-height: 1.1; white-space: nowrap; }
 #now .when { font-size: 64px; line-height: 1.2; color: var(--gold); white-space: nowrap; }
 #now .when .m { font-size: 0.5em; }
-.callbtn { position: relative; width: 420px; height: 76px; border-radius: 38px; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 500; box-sizing: border-box; }
+.callbtn { position: relative; width: 420px; height: 76px; border-radius: 38px; display: flex; align-items: center; justify-content: center; font-size: calc(28px * var(--ts)); font-weight: 500; box-sizing: border-box; }
 .callbtn::after { border-radius: 48px; }
 .callbtn.a { background: var(--lapis8); border: 2px solid var(--line); margin-top: 36px; }
 .callbtn.b { border: 2px solid var(--line); margin-top: 18px; }
-#now .hint { font-size: 22px; color: var(--mist); margin-top: 20px; }
+#now .hint { font-size: calc(22px * var(--ts)); color: var(--mist); margin-top: 20px; }
+
+/* Settings → Display → Screen and text size: three lines of choices beside Home's own lines at the size chosen. */
+.sizep { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: var(--lapis9); z-index: 1; }
+.szline { box-sizing: border-box; width: 860px; height: 196px; padding: 20px 28px; border-radius: 16px; }
+.szline.f { background: var(--lapis8); }
+.szline .lb { font-size: 28px; font-weight: 500; }
+.szline .hp { font-size: 20px; color: var(--mist); margin-top: 4px; }
+.szline .chs { display: flex; margin-top: 16px; }
+.szline .chs span { padding: 8px 22px; border-radius: 26px; font-size: 24px; color: var(--mist); white-space: nowrap; }
+.szline .chs span.on { background: var(--lapis7); color: var(--ink); }
+.szline.f .chs span.on { background: var(--focus-bg); color: var(--focus-fg); }
+.szcard { box-sizing: border-box; width: 824px; padding: 32px 36px; border-radius: 16px; background: var(--side); border: 2px solid var(--line-faint); }
+/* Home's fasting chip on the Gregorian date's line (DESIGN.md's chip): lapis fill, a soft outline and plaster words;
+   unread, a 3px gold outline and gold words until it is opened. Never a gold fill at rest: that is focus. */
+#home .gline { white-space: nowrap; }
+.fchip { position: relative; display: inline-flex; vertical-align: middle; align-items: center; height: 48px; padding: 0 26px 0 22px; border-radius: 24px; border: 2px solid var(--line); background: var(--lapis8); font-size: calc(24px * var(--ts)); color: var(--ink); white-space: nowrap; }
+[dir=rtl] .fchip { margin-right: 28px; padding: 0 22px 0 26px; }
+[dir=ltr] .fchip { margin-left: 28px; }
+.fchip::after { border-radius: 30px; }
+[dir=rtl] .fchip svg { margin-left: 10px; }
+[dir=ltr] .fchip svg { margin-right: 10px; }
+.fchip.unread { border: 3px solid var(--gold); color: var(--gold); }
+
+/* The dim screen's verses (Settings → Display → Dim screen): a column at most 1480px wide, in a spot of its own. */
+.vgroup { position: absolute; top: 0; left: 0; width: max-content; max-width: 1480px; display: flex; flex-direction: column; align-items: center; text-align: center; transition: opacity 800ms ease; will-change: transform, opacity; }
+.vbasmala, .varabic { font-family: Amiri, serif; direction: rtl; line-height: 1.85; }
+.vbasmala { color: var(--dream-dim); }
+.varabic { color: var(--dream-next); }
+/* Tanzil sets each pause mark after a space, where Amiri hangs it over the line above: lowered to the letters. */
+.varabic .pm { position: relative; top: 0.5em; font-size: 0.85em; line-height: 0; white-space: nowrap; }
+.vref { margin-top: 18px; font-size: calc(24px * var(--ts)); color: var(--dream-dim); }
+.vrule { width: 80px; height: 1px; margin-top: 24px; background: var(--dream-line); }
+.vfoot, .vfast { font-size: calc(24px * var(--ts)); color: var(--dream-dim); }
+.vfoot { margin-top: 20px; }
+.vfast { margin-top: 10px; color: var(--dream-next); }

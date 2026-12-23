@@ -48,13 +48,17 @@ LG في [مستودعه](https://github.com/alequab/afnon-webos/issues)، لا �
 - **تعديل المواقيت:** تقديم كل وقت أو تأخيره بالدقائق، حتى ٣٠ دقيقة.
 - **الجمعة ورمضان:** الجمعة مكان الظهر حتى مغربها مع تذكير بسورة الكهف، والإفطار والسحور في رمضان. التاريخ الهجري
   ويومه يتغيّران عند المغرب.
-- **إذاعات القرآن الكريم:** من نابلس وقطر (قناتان) والأردن، وشباب إف إم، وإذاعة القرآن الكريم وإذاعة نداء الإسلام من
+- **إذاعات القرآن الكريم:** من نابلس وقطر (قناتان) وعُمان والأردن، وشباب إف إم، وإذاعة القرآن الكريم وإذاعة نداء الإسلام من
   هيئة الإذاعة والتلفزيون السعودية، وعشرة قرّاء على مدار الساعة من mp3quran.net.
 - **بث مباشر من مكة المكرمة والمدينة المنورة:** زر «مباشر» في الرئيسية يعرض قناتي القرآن الكريم والسنة النبوية من
   منصة الأولى، مع ملء الشاشة واختيار الجودة (360p و480p و1080p). يعمل ما دمت في الرئيسية.
 - **شاشة سوداء أثناء الاستماع،** وشاشة خافتة بالساعة والصلاة القادمة تتحرك بين حين وآخر.
 - **الوضع الليلي:** ألوان أهدأ وأخفت للمشاهدة ليلًا.
-- **١٩٢ مدينة في ٤٣ دولة** تُختار بالمنطقة ثم الدولة ثم المدينة، ولكل مدينة طريقة الحساب ومذهب العصر المعتادان فيها
+- **تذكير الصيام:** بعد كل صلاة تسبق صيام التطوع، بحديث في فضله، وعدّ الأيام إلى رمضان من أول رجب.
+- **تفاصيل اليوم:** أوقات النهي، ووقتا الاختيار والاضطرار، والضحى ونصف الليل والثلث الآخر، ولكل وقت دليله.
+- **آيات القرآن الكريم على الشاشة الخافتة:** بترتيب المصحف أو النزول، أو آية كل يوم.
+- **سبعة ألوان، وحجم للخط** بحسب الشاشة وبُعد مكان الجلوس، والواجهة بالعربية والإنجليزية والإندونيسية.
+- **٢٦٠ مدينة في ٤٩ دولة** تُختار بالمنطقة ثم الدولة ثم المدينة، ولكل مدينة طريقة الحساب ومذهب العصر المعتادان فيها
   وقواعد توقيتها الصيفي. تُحسب المواقيت على التلفاز نفسه.
 - **ما الجديد** في الإعدادات: تغييرات كل إصدار.
 - **لا حسابات ولا إعلانات ولا تتبّع.** الإذاعة والبث المباشر ومعرفة الإصدار الأحدث في المتجر (مرة في اليوم) وحدها
@@ -62,7 +66,12 @@ LG في [مستودعه](https://github.com/alequab/afnon-webos/issues)، لا �
 
 ## التثبيت
 
-يُثبَّت من متجر LG Content Store على التلفاز مباشرة. ابحث عن «Afnon LG Lite» في المتجر.
+أفنون LG لايت قيد المراجعة عند LG، ولم يُنشر في متجر LG Content Store بعد. حين يُنشر، ابحث عن «Afnon LG Lite» في
+المتجر وثبّته منه مباشرة.
+
+**قبل ذلك، من GitHub:** نسخة بالمزايا نفسها لتلفاز في وضع المطوّر (Developer Mode)، خطواتها
+[بالإنجليزية](#development-install). يحذف التلفاز التطبيقات المثبّتة بهذه الطريقة عند انتهاء وضع المطوّر، فثبّت أفنون من
+المتجر حين يتوفر فيه.
 
 **التحديث:** يحدّث متجر LG التطبيق بنفسه إذا كان التحديث التلقائي مفعّلًا في التلفاز. وحين يصل إصدار أحدث إلى المتجر
 تظهر نقطة ذهبية على زر الإعدادات، وفي «ما الجديد» سطر يفتح متجر LG بزر OK لتحديث أفنون LG لايت منه.
@@ -109,7 +118,7 @@ Works on LG TVs with webOS 5 or newer.
 - **Adjust the times.** Each of the six times can be moved by whole minutes, up to 30 earlier or later.
 - **Friday and Ramadan.** Jumu'ah in place of Dhuhr until Friday's Maghrib, with a Surat al-Kahf reminder; iftar
   and suhoor in Ramadan. The Hijri date and its weekday turn at Maghrib.
-- **Quran radio.** Broadcast Quran radio from Nablus, Qatar (two) and Jordan, Shabab FM Quran, the Saudi
+- **Quran radio.** Broadcast Quran radio from Nablus, Qatar (two), Oman and Jordan, Shabab FM Quran, the Saudi
   Broadcasting Authority's Holy Quran Radio and Nida Al-Islam Radio, and ten reciters' 24/7 channels from
   mp3quran.net. Each plays the station's own public stream.
 - **Live from Makkah and Madinah.** The «مباشر» pill on Home plays the live video from the Saudi Broadcasting
@@ -124,7 +133,13 @@ Works on LG TVs with webOS 5 or newer.
 - **What's new** in Settings lists each release's changes.
 - **Updates.** The LG Content Store updates Afnon (with the TV's automatic updates on). When the store has a newer
   version, a gold dot shows on Settings, and What's new opens the LG Content Store with OK.
-- **192 cities in 43 countries** across the Arab world, Asia, Europe, the Americas, Africa and Oceania, picked by
+- **Voluntary fasts.** A reminder after each prayer before a fast, with a hadith on its virtue; the days to Ramadan
+  from 1 Rajab.
+- **The day in detail.** The forbidden times, chosen and necessity times, Duha, midnight and the last third of the
+  night, each with the hadith it rests on.
+- **Quran verses on the dim screen:** in order, in order of revelation, or a verse of the day.
+- **Seven colour schemes, and a text size** for your screen and how far away you sit. Arabic, English and Indonesian.
+- **260 cities in 49 countries** across the Arab world, Asia, Europe, the Americas, Africa and Oceania, picked by
   region, then country, then city. Each starts on the calculation method and Asr school its mosques use, and
   keeps its own time-zone rules, summer time included. Times are calculated on the TV with
   [adhan-js](https://github.com/batoulapps/adhan-js), with [meypod/al-azan](https://github.com/meypod/al-azan)'s
@@ -147,8 +162,11 @@ webOS doesn't let an app replace the TV's Home screen or read the list of instal
 
 ## Install
 
-Search for **Afnon LG Lite** in the LG Content Store on your TV and install it. On the TV, choose your city in
-Settings (gear icon) → Location.
+Afnon LG Lite is in LG's review and isn't in the LG Content Store yet. Once it is, search for **Afnon LG Lite** there on
+your TV and install it, then choose your city in Settings (gear icon) → Location.
+
+**Until then, from GitHub:** the same app for a TV in Developer Mode, by the steps below. The TV removes apps installed
+this way when Developer Mode ends, so install Afnon from the store once it is there.
 
 Each [GitHub release](https://github.com/alequab/afnon-webos/releases) also has the `.ipk`, with the adhan and
 spoken lines, for a development install (below): `ares-install --device lg tv.afnon.lg_<version>_all.ipk`.
@@ -218,13 +236,14 @@ on the TV's Node 8. Everything aims to stay fast on a weak TV:
 |---|---|
 | `app/` | The page: `index.html`, `css/afnon.css`, `js/app.js` (all screens), `js/data.js` (stations, voices), fonts and icons |
 | `service/` | The background service: schedules each next reminder and adhan with the TV's Activity Manager, shows the notices, plays the spoken lines |
-| `shared/` | `prayer.js` (cities, methods, times) and `text.js` (every string, Arabic and English), used by both |
+| `shared/` | `prayer.js` (cities, methods, times) and `text.js` (every string, in Arabic, English and Indonesian), used by both |
 | `tools/` | `pack.ps1`, `release.ps1` (the release and store package, with the sounds), `sync.ps1` (copies `shared/` and adhan-js into `app/` and `service/`), `fetch-adhans.ps1`, `make-voice.ps1`, `serve.js` (desktop preview on http://localhost:8719), `compare/` (checks the times against the Android app's adhan-java) |
-| `store.json` | The version the LG Content Store has; Afnon compares its own with it once a day |
+| `store.json` | The version the LG Content Store has; Afnon compares its own with it once a day. `inStore` says LG has published it: the GitHub edition then points there |
+| `dev/` | `boot.js`, only in the GitHub edition (`tools/build-dev.js`): stable and test versions, updates and the log |
 
 **Releasing.** Bump `app/appinfo.json`, date the CHANGELOG, run `tools\release.ps1`, tag `vX.Y.Z`, attach
 `out\release\*.ipk` to the GitHub release, and upload the same `.ipk` to LG Seller Lounge. Once LG has published
-it, set `store.json` to the new version and push: TVs then show the update notice.
+it, set `store.json` to the new version, with `"inStore": true`, and push: TVs then show the update notice.
 
 **Test hooks.** Run `ares-launch --device lg tv.afnon.lg -p test=<kind>` to try something without waiting:
 - Kinds: `call`, `reminder`, `announce`, `voice`, `friday`, `ramadan`, `radio`, `screenoff`, `dream`, `update`, `mem`

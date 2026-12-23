@@ -7,6 +7,7 @@
  *   call      at the time, when that prayer's adhan is on: opens Afnon on the call screen (the only thing that
  *             ever brings Afnon to the front);
  *   announce  at the time, when its adhan is off and announcing is on: a toast and "حان الآن موعد صلاة …";
+ *   fast      after each prayer before a voluntary fast's suhoor: a toast (the page's card on Home).
  *   end       before the current prayer's time ends: "أوشك وقت صلاة … على الانتهاء".
  * The settings come from the page (configure) and travel in the activity's own params, so the chain carries on
  * without the page. Node 8: CommonJS, async/await, no newer syntax. Log: /tmp/afnon-lg.log.
@@ -21,6 +22,13 @@ const APP = 'tv.afnon.lg';
 const SELF = APP + '.service';
 const LOG = '/tmp/afnon-lg.log';
 const STATE = path.join(__dirname, 'state.json');
+/**
+ * Where the page last said it is, once a minute: in RAM, so the TV's flash isn't written every minute for it. A TV that
+ * keeps the service out of /tmp gets it beside STATE instead.
+ */
+const PAGES = ['/tmp/afnon-lg-page.json', path.join(__dirname, 'page.json')];
+/** Before this the TV's clock isn't set yet (it starts years back after a power cut). */
+const CLOCK_FROM = Date.UTC(2026, 0, 1);
 const AM = 'luna://com.palm.activitymanager';
 const CHAIN = 'afnon-next', TEST = 'afnon-test';
 /** An event this late (the TV was off or asleep and Quick Start+ resumed it) is skipped. */
@@ -65,11 +73,15 @@ function call(uri, params, timeoutMs) {
     });
 }
 
-/** Keeps this process alive (webos-service exits a few seconds after its last request) until release(). */
+let holds = 0;
+/**
+ * Keeps this process alive (webos-service exits a few seconds after its last request) until release(). Each has its
+ * own name: two events can be at work at once.
+ */
 function hold(name) {
     let activity = null, released = false;
     try {
-        service.activityManager.create(name, a => {
+        service.activityManager.create(name + '-' + process.pid + '-' + (++holds), a => {
             activity = a;
             if (released) service.activityManager.complete(a, () => {});
         });
@@ -81,15 +93,33 @@ function hold(name) {
     };
 }
 
-function readState() {
-    try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (e) { return {}; }
+function readJson(file) {
+    try { return JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch (e) { return {}; }
+}
+/** Whole or not at all: a power cut while it is written leaves the file as it was, never half of one. */
+function writeJson(file, o) {
+    fs.writeFileSync(file + '.new', JSON.stringify(o));
+    fs.renameSync(file + '.new', file);
 }
 
+/** What outlives a restart: { settings }. Written only when it changes. */
+function readState() { return readJson(STATE); }
 function writeState(patch) {
-    const st = readState();
+    const st = readState(), before = JSON.stringify(st);
+    ['visible', 'home', 'visibleAt'].forEach(k => { delete st[k]; });   // in PAGES since 1.0.2
     Object.keys(patch).forEach(k => { st[k] = patch[k]; });
-    try { fs.writeFileSync(STATE, JSON.stringify(st)); } catch (e) { log('state not saved: ' + e.message); }
-    return st;
+    if (JSON.stringify(st) !== before) try { writeJson(STATE, st); } catch (e) { log('state not saved: ' + e.message); }
+}
+
+/** The page's own word: { visible, home, visibleAt }, the newest there is. */
+function readPage() {
+    return PAGES.map(readJson).sort((a, b) => (b.visibleAt || 0) - (a.visibleAt || 0))[0];
+}
+function writePage(visible, home) {
+    for (const file of PAGES) {
+        try { writeJson(file, { visible, home, visibleAt: Date.now() }); return; } catch (e) { /* the next place */ }
+    }
+    log('page state not saved');
 }
 
 /** "YYYY-MM-DD HH:MM:SS" in UTC, the Activity Manager's schedule format. */
@@ -117,10 +147,13 @@ function settings(s, prev) {
         // Minutes before a prayer's time ends for «أوشك وقت صلاة … على الانتهاء» (Settings → Reminders; 0 off).
         endRemind: s.endRemind != null ? Math.max(0, +s.endRemind || 0)
             : prev && prev.endRemind != null ? prev.endRemind : 0,
+        // Which fasts remind before them (bits, Prayer.fastKind), and Settings' Hijri adjustment in days.
+        fasts: s.fasts != null ? (+s.fasts | 0) : prev && prev.fasts != null ? prev.fasts : Prayer.FAST_DEFAULT,
+        hijri: s.hijri != null ? (+s.hijri | 0) : prev && prev.hijri != null ? prev.hijri : 0,
         city: s.city || 'cairo', method: s.method || null, madhab: s.madhab === 'hanafi' ? 'hanafi' : 'shafi',
         bells: bells.map(b => (b ? 1 : 0)), adhan: s.adhan !== false, remind: s.remind == null ? 15 : +s.remind,
         remindVoice: s.remindVoice !== false, announce: s.announce !== false,
-        ar: s.ar !== false, eastern: s.eastern == null ? s.ar !== false : !!s.eastern, h24: !!s.h24
+        ar: s.ar !== false, id: !!s.id, eastern: s.eastern == null ? s.ar !== false : !!s.eastern, h24: !!s.h24
     };
 }
 
@@ -150,6 +183,13 @@ function events(s) {
                 out.push({ kind: 'end', prayer: i, time: end, at: end - s.endRemind * 60000 + 10000 });
             }
         }
+        // Before a voluntary fast, 10 minutes after each of the five prayers before its suhoor (Fajr, Dhuhr and Asr of
+        // the day before, Maghrib and Isha of its evening; Monday and Thursday after Maghrib only), 20 s past the
+        // page's moment so it is a moment of its own. Its time is the fast's Fajr, when suhoor ends.
+        for (const p of Prayer.FAST_PRAYERS) {
+            const fast = Prayer.fastDue(clock, t[Prayer.DHUHR], p, s.hijri, s.fasts);
+            if (fast) out.push({ kind: 'fast', prayer: p, time: next[Prayer.FAJR], at: t[p] + Prayer.FAST_AFTER_PRAYER_MS + 20000, fast });
+        }
     }
     return out.sort((a, b) => a.at - b.at);
 }
@@ -176,7 +216,7 @@ async function createActivity(name, ev, s) {
     const activity = {
         name, description: 'Afnon: ' + ev.kind + ' for prayer ' + ev.prayer,
         type: { foreground: true, persist },
-        schedule: { start: utc(ev.at), precise: true },
+        schedule: { start: utc(Math.max(ev.at, Date.now() + 2000)), precise: true },
         callback: { method: 'luna://' + SELF + '/fire', params: { ev, s } }
     };
     let r = await call(AM + '/create', { activity, start: true, replace: true });
@@ -190,8 +230,10 @@ async function createActivity(name, ev, s) {
     return r;
 }
 
+/** The first event after `after`; one a few seconds past by now (the last event's voice was playing) comes at once. */
 async function scheduleNext(s, after) {
-    const ev = nextEvent(s, Math.max(after || 0, Date.now() + 1000));
+    if (Date.now() < CLOCK_FROM) { log('clock not set: nothing scheduled'); return null; }
+    const ev = nextEvent(s, after);
     if (!ev) { log('nothing to schedule'); return null; }
     const r = await createActivity(CHAIN, ev, s);
     log('next ' + ev.kind + ' p' + ev.prayer + ' at ' + utc(ev.at) + 'Z -> ' + (r && r.returnValue ? 'ok #' + r.activityId : JSON.stringify(r)));
@@ -201,9 +243,8 @@ async function scheduleNext(s, after) {
 // ---------------------------------------------------------------- what an event does
 
 function text(s) {
-    const t = new Text(s.ar, s.eastern);
-    const city = Prayer.cityById(s.city);
-    t.cityName = s.ar ? city.ar : city.en;
+    const t = new Text(s.ar, s.eastern, s.id);
+    t.cityName = t.cityOf(Prayer.cityById(s.city));
     return t;
 }
 
@@ -224,6 +265,13 @@ function toast(message) {
  * type for tests ("media" by default).
  */
 function voice(clip, opts) {
+    // One after another: the end of a prayer's time is often ten seconds after the next prayer's reminder.
+    const turn = voices.then(() => play(clip, opts));
+    voices = turn.catch(() => {});
+    return turn;
+}
+let voices = Promise.resolve();
+function play(clip, opts) {
     opts = opts || {};
     const file = path.join(__dirname, 'announce', clip + '.wav');
     if (!fs.existsSync(file)) { log('voice: no ' + clip); return Promise.resolve(false); }
@@ -326,6 +374,12 @@ async function act(ev, s, opts) {
         else await voice(clipName('end_', ev, false), opts);
         return;
     }
+    if (ev.kind === 'fast') {
+        // On Home the page shows its own card, with the hadith; over another app, a toast.
+        if (pageHome) log('fast ' + ev.fast.kind + ': Afnon is on Home, its card shows it');
+        else log('fast ' + ev.fast.kind + ' toast -> ' + JSON.stringify(await toast(t.toastFast(ev.fast, at))));
+        return;
+    }
     if (ev.kind === 'voice') await voice(opts.clip || clipName('before_', ev, p.friday), opts);
 }
 
@@ -336,10 +390,9 @@ service.register('configure', async msg => {
     const release = hold('afnon-configure');
     try {
         const s = settings(msg.payload.settings, readState().settings);
-        const patch = { settings: s };
-        if (typeof msg.payload.visible === 'boolean') { patch.visible = msg.payload.visible; patch.visibleAt = Date.now(); }
-        writeState(patch);
-        const ev = await scheduleNext(s, Date.now());
+        writeState({ settings: s });
+        if (typeof msg.payload.visible === 'boolean') writePage(msg.payload.visible, msg.payload.visible && !!readPage().home);
+        const ev = await scheduleNext(s, Date.now() + 1000);
         msg.respond({ returnValue: true, next: ev, persist });
     } catch (e) {
         log('configure failed: ' + e.stack);
@@ -353,20 +406,20 @@ service.register('configure', async msg => {
  * minute while it is in front.
  */
 service.register('visible', msg => {
-    const before = readState();
+    const before = readPage();
     const v = !!msg.payload.visible, home = !!msg.payload.home;
     if (before.visible !== v || !!before.home !== home) log('page ' + (v ? 'in front' + (home ? ' on Home' : '') : 'behind or closed'));
-    writeState({ visible: v, home, visibleAt: Date.now() });
+    writePage(v, home);
     msg.respond({ returnValue: true });
 });
 
 /**
  * Where the page is, as it last said: 'home' (it shows the reminder card and speaks itself), 'front' (another of
  * its screens: it speaks, the toast is still wanted) or null (closed or behind another app). Its word counts for
- * three minutes only, so a page that was killed can't keep the reminders quiet.
+ * PAGE_FRESH_MS only, so a page that was killed can't keep the reminders quiet.
  */
 function pageState() {
-    const st = readState();
+    const st = readPage();
     if (st.visible !== true || !(Date.now() - (st.visibleAt || 0) < PAGE_FRESH_MS)) return null;
     return st.home ? 'home' : 'front';
 }
@@ -381,6 +434,12 @@ service.register('fire', async msg => {
     const s = settings(p.s || readState().settings);
     const ev = p.ev || {};
     const late = Date.now() - (ev.at || 0);
+    // A test leaves the chain alone; a real event first schedules the one after itself, so a voice that hangs or a
+    // process that dies can't end the chain. The one after this event, not after now: an end 10 s after a reminder
+    // was skipped when the reminder's voice took that long. After a sleep, from now on.
+    if (!p.test) {
+        try { await scheduleNext(s, late > LATE_MS ? Date.now() + 1000 : ev.at || Date.now()); } catch (e) { log('schedule failed: ' + e.stack); }
+    }
     try {
         if (late > LATE_MS) log('skip ' + ev.kind + ' p' + ev.prayer + ', ' + Math.round(late / 1000) + ' s late');
         else {
@@ -388,8 +447,6 @@ service.register('fire', async msg => {
             await act(ev, s, Object.assign({ test: !!p.test }, p.opts || {}));
         }
     } catch (e) { log('fire failed: ' + e.stack); }
-    // A test leaves the chain alone; a real event schedules the one after itself.
-    if (!p.test) await scheduleNext(s, Math.max(Date.now(), ev.at || 0));
     release();
 });
 
@@ -429,7 +486,7 @@ service.register('note', msg => {
 service.register('status', msg => {
     const st = readState();
     const s = settings(st.settings);
-    msg.respond({ returnValue: true, visible: st.visible, next: nextEvent(s, Date.now()), tzOffset: new Date().getTimezoneOffset(),
+    msg.respond({ returnValue: true, visible: readPage().visible, next: nextEvent(s, Date.now()), tzOffset: new Date().getTimezoneOffset(),
         zone: Prayer.deviceZoneName(), deviceClock: clockFor(s).useDevice, node: process.version });
 });
 

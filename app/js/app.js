@@ -1,7 +1,7 @@
 /*
  * Afnon for LG webOS TV: the page. Home (the arch, today's six times, the radio), Prayer day with the Qibla,
- * Settings, and the call to prayer. Ported from the Android app's MainActivity, PrayerDayActivity,
- * SettingsActivity and NowActivity.
+ * the day in detail, Settings, and the call to prayer. Ported from the Android app's MainActivity, PrayerDayActivity,
+ * DayTimesActivity, SettingsActivity, NowActivity and AfnonDream.
  *
  * Rules for this TV (webOS 5, Chromium 68, ~320 MB free): ES5 only; every screen is built once, the first time
  * it opens, and then shown or hidden; the countdown changes one text node a second; only transform and opacity
@@ -11,7 +11,9 @@
 (function () {
   'use strict';
 
-  var P = window.Prayer, Text = window.Text, DATA = window.AfnonData;
+  var P = window.Prayer, Text = window.Text, DATA = window.AfnonData, Q = window.AfnonQuran;
+  /** Only in the GitHub package (dev/boot.js): its update channels and log. Null in the LG Content Store's. */
+  var DEV = window.AfnonDev || null;
   var TV = typeof window.PalmServiceBridge === 'function' || typeof window.PalmServiceBridge === 'object';
   var SVC = 'luna://tv.afnon.lg.service/';
   var SVG = 'http://www.w3.org/2000/svg', XLINK = 'http://www.w3.org/1999/xlink';
@@ -64,26 +66,50 @@
     };
     b.call(uri, JSON.stringify(params || {}));
   }
-  function note(s) { luna(SVC + 'note', { text: s }); }
+  function note(s) {
+    if (DEV) DEV.log(s);
+    luna(SVC + 'note', { text: s });
+  }
 
   // ---------------------------------------------------------------- settings (localStorage "afnon")
 
   var DEFAULTS = {
     locale: 'system', digits: '', clock: 'system', city: 'cairo', method: null, madhab: 'shafi', hijri: 0,
     facing: -1, remind: 15, remindVoice: true, announce: true, adhan: true, callClose: 10,
-    bells: [1, 0, 1, 1, 1, 1], voice: 'alafasy', voiceFajr: 'chebae_fajr', station: 'nablus', radioResume: true,
+    bells: [1, 0, 1, 1, 1, 1], voice: 'alafasy', voiceFajr: 'chebae_fajr', station: 'ksa_quran', radioResume: true,
     radioDark: 0, night: false, liveQuality: 480,
     // Minutes added to Fajr, Sunrise, Dhuhr, Asr, Maghrib and Isha (Settings → Adjust the times).
     adjust: [0, 0, 0, 0, 0, 0],
     // Minutes before the current prayer's time ends for «أوشك وقت صلاة … على الانتهاء»; 0 is off.
-    endRemind: 15
+    endRemind: 15,
+    // Which voluntary fasts remind before them: one bit per switch (Prayer.fastKind).
+    fasts: 127,
+    // The fast's card once per prayer: its Hijri date and the prayer ("1448-6-13:4"); the first card per fast is
+    // the full one (fastFull, its date), the later ones short. Home's chip is gold until opened (fastOpened).
+    fasted: '', fastFull: '', fastOpened: '',
+    // The day in detail's look: 0 half circle, 1 one prayer at a time, 2 day band (OK turns through them).
+    dayShape: 0,
+    // Settings → Display → Screen and text size: percent, inches (0: what the TV says, else 55) and metres.
+    textSize: 100, screenIn: 0, distance: 3,
+    // The colour scheme (THEMES); what the dim screen shows (SAVER), whether the time stands under a verse, and the
+    // verse each order goes on from ("surah:ayah").
+    theme: 0, saver: 0, saverTime: true, verse: '1:1', verseRev: '96:1'
   };
+  /** The very first start: Home then opens the text size once. */
+  var FRESH = false;
+  try { FRESH = localStorage.getItem('afnon') === null; } catch (e) { /* no storage: never asked */ }
+  var LOCALES = ['system', 'ar', 'en', 'id'];
+  /** The colour schemes (html.th-… in the stylesheet), in Text.themes' order; the first is the page's own. */
+  var THEMES = ['', 'emerald', 'deep-emerald', 'turquoise', 'burgundy', 'plum', 'kiswa'];
+  /** What the dim screen shows, in Text.savers' order. */
+  var SAVER = { PRAYER: 0, MUSHAF: 1, REVELATION: 2, DAY: 3 };
   var S = loadSettings();
 
   function loadSettings() {
     var o = {}, s = {};
     try { o = JSON.parse(localStorage.getItem('afnon') || '{}') || {}; } catch (e) { o = {}; }
     for (var k in DEFAULTS) s[k] = o[k] !== undefined ? o[k] : DEFAULTS[k];
+    if (LOCALES.indexOf(s.locale) < 0) s.locale = DEFAULTS.locale;
     if (!s.bells || s.bells.length !== 6) s.bells = DEFAULTS.bells.slice();
     if (!s.adjust || s.adjust.length !== 6) s.adjust = DEFAULTS.adjust.slice();
     return s;
@@ -95,6 +121,10 @@
   // ---------------------------------------------------------------- language, clock, place
 
   var t, rtl, h24, city, clock;
+  /** The text sizes offered (percent); 115 is the most every screen was checked at. */
+  var TEXT_STEPS = [100, 108, 115];
+  /** A size under 60px in the viewer's text size (as the stylesheet's own). */
+  function fs(px) { return 'calc(' + px + 'px * var(--ts))'; }
   var tvLocale = String(PS.locale || navigator.language || 'en');
 
   function tvH24() {
@@ -107,17 +137,19 @@
   /** Everything that follows from the settings: Text, direction, 12/24 h, the city and its clock. */
   function derive() {
     var ar = S.locale === 'system' ? /^ar/i.test(tvLocale) : S.locale === 'ar';
+    var id = S.locale === 'system' ? /^(id|in)\b/i.test(tvLocale) : S.locale === 'id';
     var eastern = S.digits === '' ? ar : S.digits === 'eastern';
     rtl = ar;
     h24 = S.clock === 'system' ? tvH24() : S.clock === '24';
     city = P.cityById(S.city);
     // cityclock=1 (desktop previews and screenshots): the city's own clock even where the browser has another zone.
     clock = launchParams().cityclock ? new P.Clock(city, false) : P.clockFor(city);
-    t = new Text(ar, eastern);
-    t.cityName = ar ? city.ar : city.en;
-    html.lang = ar ? 'ar' : 'en';
+    t = new Text(ar, eastern, id);
+    t.cityName = t.cityOf(city);
+    html.lang = ar ? 'ar' : id ? 'id' : 'en';
     html.dir = ar ? 'rtl' : 'ltr';
-    html.className = (h24 ? 'h24' : 'h12') + (S.night ? ' night' : '') + (ar && !eastern ? ' latn' : '');
+    html.className = (h24 ? 'h24' : 'h12') + (S.night ? ' night' : '') + (ar && !eastern ? ' latn' : '') + (THEMES[S.theme] ? ' th-' + THEMES[S.theme] : '');
+    html.style.setProperty('--ts', TEXT_STEPS.indexOf(S.textSize) < 0 ? 1 : S.textSize / 100);
   }
 
   /** Night mode: one class on <html> swaps the colour set (css/afnon.css); nothing is rebuilt. */
@@ -125,7 +157,10 @@
     S.night = !!on;
     saveSettings();
     html.classList.toggle('night', S.night);
-    if (home.nightIcon) setIcon(home.nightIcon, S.night ? 'sun' : 'night');
+    if (home.nightIcon) {
+      setIcon(home.nightIcon, S.night ? 'sun' : 'night');
+      setText(home.nightName, S.night ? t.nightOff() : t.nightOn());
+    }
     if (cur === home.night) home.night._focus();
     if (screen === set) refreshSettings();
   }
@@ -134,39 +169,26 @@
 
   // ---------------------------------------------------------------- the prayer day (PrayerDay.java)
 
-  var hijriFmt = null;
   /** The Umm al-Qura date of a calendar day (month 0-based), as Android's ICU IslamicCalendar gives it. */
-  function hijriOf(y, m, d) {
-    try {
-      if (!hijriFmt) hijriFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric' });
-      var o = {};
-      hijriFmt.formatToParts(new Date(Date.UTC(y, m, d, 12))).forEach(function (p) { o[p.type] = parseInt(p.value, 10); });
-      if (o.month) return { day: o.day, month: o.month - 1, year: o.year };
-    } catch (e) { /* below */ }
-    // No Intl calendar: the tabular (Kuwaiti) calendar, at most a day off Umm al-Qura.
-    var jd = Math.floor(Date.UTC(y, m, d) / 86400000) + 2440588;
-    var l = jd - 1948440 + 10632, n = Math.floor((l - 1) / 10631);
-    l = l - 10631 * n + 354;
-    var j = Math.floor((10985 - l) / 5316) * Math.floor((50 * l) / 17719) + Math.floor(l / 5670) * Math.floor((43 * l) / 15238);
-    l = l - Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) - Math.floor(j / 16) * Math.floor((15238 * j) / 43) + 29;
-    var mo = Math.floor((24 * l) / 709);
-    return { day: l - Math.floor((709 * mo) / 24), month: mo - 1, year: 30 * n + j - 30 };
-  }
+  var hijriOf = P.hijriOf;
 
   /** One moment's view of the day: the six times, the current and next prayer, Friday, Ramadan, the Qibla. */
   function dayAt(now) {
     var s = { method: method(), madhab: S.madhab, adjust: S.adjust };
-    var today = P.timesFor(s, clock, now, 0), tomorrow = P.timesFor(s, clock, now, 1);
+    // In a northern summer Isha, and in Iceland Maghrib too, comes after midnight: until then it is still yesterday's day.
+    var late = now < P.timesFor(s, clock, now, -1)[ISHA] ? -1 : 0;
+    var today = P.timesFor(s, clock, now, late), tomorrow = P.timesFor(s, clock, now, late + 1);
     var times = today.slice(), latest = -1, next = -1, i;
     for (i = 0; i < 6; i++) if (times[i] <= now) latest = i;
     for (i = 0; i < 6; i++) if (i !== SUNRISE && times[i] > now) { next = i; break; }
     if (next < 0) { next = FAJR; times[FAJR] = tomorrow[FAJR]; }
-    var wall = clock.wall(now);
+    var wall = clock.wall(late ? clock.dayStart(now, -1) + 43200000 : now);
     // The Hijri day begins at Maghrib: from then until midnight the date and weekday are the next day's (Friday
     // evening is ليلة السبت). Ramadan follows it, so its first night has a suhoor and the night of Eid has none.
     var eve = now >= today[MAGHRIB] ? 1 : 0;
     var h = hijriOf(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate() + eve + (S.hijri | 0));
     var weekday = (wall.getUTCDay() + eve) % 7;
+    var toRamadan = P.daysToRamadan(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate() + eve + (S.hijri | 0));
     return {
       times: times, nowIndex: latest === SUNRISE ? -1 : latest, nextIndex: next, nextTime: times[next],
       suhoorEnd: today[FAJR] > now ? today[FAJR] : tomorrow[FAJR],
@@ -174,7 +196,7 @@
       // begins and the strip says الظهر again (Afnon's TCL build). Surat al-Kahf follows the Hijri Friday,
       // Thursday's Maghrib to Friday's.
       friday: wall.getUTCDay() === 5 && !eve, kahf: weekday === 5, weekday: weekday,
-      hijriDay: h.day, hijriMonth: h.month, hijriYear: h.year, ramadan: h.month === 8,
+      hijriDay: h.day, hijriMonth: h.month, hijriYear: h.year, ramadan: h.month === 8, toRamadan: toRamadan,
       qibla: P.qibla(city.lat, city.lng), wall: wall
     };
   }
@@ -288,6 +310,10 @@
     if (cur) cur.classList.remove('f');
     cur = null;
   }
+  /** Whether focus can go back to e: still on the page and on screen (a card may have closed, a list or tile gone). */
+  function usable(e) {
+    return !!e && document.body.contains(e) && !!e.offsetParent && e.style.visibility !== 'hidden';
+  }
 
   // ---------------------------------------------------------------- screens
 
@@ -300,6 +326,7 @@
       if (screen.hide) screen.hide();
     }
     screen = s;
+    if (DEV) DEV.screen(name);
     s.el.classList.add('on');
     if (s.show) s.show();
     tellService();
@@ -336,7 +363,7 @@
     verse.style.whiteSpace = 'pre-line';
     verse.textContent = 'إِنَّ الصَّلَاةَ كَانَتْ\nعَلَى الْمُؤْمِنِينَ\nكِتَابًا مَّوْقُوتًا';
     var ref = place(el('div', 'mist center', parent, t.ref()), 156, 410, 480);
-    ref.style.fontSize = '20px';
+    ref.style.fontSize = fs(20);
     var rule = place(el('div', null, parent), 336, 460, 120, 2);
     rule.style.background = 'var(--gold)';
     rule.style.opacity = '0.6';
@@ -345,21 +372,28 @@
     a.name = el('div', 'name dispb', info);
     a.count = el('div', 'count disp num tnum ltr', info);
     a.sub = el('div', 'sub', info);
-    a.sub.style.fontSize = subSize + 'px';
+    a.sub.style.fontSize = fs(subSize);
     a.sub.style.marginTop = subGap + 'px';
     a.sub2 = el('div', 'sub2', info);
-    a.sub2.style.fontSize = '24px';
+    a.sub2.style.fontSize = fs(24);
     a.sub2.style.color = sub2Color;
     a.sub2.style.marginTop = sub2Gap + 'px';
     return a;
   }
 
   /** mm:ss under an hour at 150px, h:mm:ss above at 120px; gold-200 outline inside the last 15 minutes. */
-  function renderCountdown(a, day, now, focused) {
+  /**
+   * calm (Home, a screen always on in the room): the seconds show only in the last APPROACH_S, when the arch turns
+   * to its approaching gold; before that the count is h:mm (0:39 too), rounded up, so nothing moves every second
+   * (Afnon's design review). Prayer day keeps its seconds.
+   */
+  function renderCountdown(a, day, now, focused, calm) {
     var left = Text.secondsUntil(day.nextTime, now);
-    var count = t.d(Text.duration(left, true));
+    var seconds = !calm || left <= APPROACH_S, shown = seconds ? left : Math.ceil(left / 60) * 60;
+    var count = t.d(seconds ? Text.duration(left, true)
+      : Math.floor(shown / 3600) + ':' + ('0' + Math.floor((shown % 3600) / 60)).slice(-2));
     setText(a.count, count);
-    var hours = left >= 3600;
+    var hours = shown >= 3600;
     if (a.hours !== hours) { a.hours = hours; a.count.classList.toggle('h', hours); a.head = null; }
     // Marcellus has no tabular digits (its 0 is nearly three 1s wide), so a centred countdown would sway every
     // second. It starts where the text is centred with average-width seconds, set again only when something
@@ -402,13 +436,17 @@
   var radioA = document.getElementById('radioPlayer');
   var soundA = document.getElementById('soundPlayer');
 
-  var Radio = { OFF: 0, CONNECTING: 1, PLAYING: 2, RETRYING: 3, PAUSED: 4, state: 0, wanted: false, failures: 0, timer: 0, since: 0, listeners: [] };
+  // skip: how many stations past the chosen one are playing instead, because the ones before it were down; it
+  // lasts until the radio stops or another station is chosen, and the chosen station stays saved. settled: one has played
+  // since, or a whole round failed (then it is the network): from there the same station is tried again.
+  var Radio = { OFF: 0, CONNECTING: 1, PLAYING: 2, RETRYING: 3, PAUSED: 4, state: 0, wanted: false, failures: 0, timer: 0, since: 0, skip: 0, settled: false, gen: 0, listeners: [] };
+  var SKIP_AFTER = 2;
 
   function stationIndex() {
     for (var i = 0; i < DATA.STATIONS.length; i++) if (DATA.STATIONS[i].id === S.station) return i;
     return 0;
   }
-  function station() { return DATA.STATIONS[stationIndex()]; }
+  function station() { return DATA.STATIONS[(stationIndex() + Radio.skip) % DATA.STATIONS.length]; }
 
   function radioSet(s) {
     if (Radio.state === s) return;
@@ -417,6 +455,7 @@
   }
   function radioRelease() {
     clearTimeout(Radio.timer);
+    Radio.gen++;
     if (radioA.getAttribute('src')) {
       radioA.pause();
       radioA.removeAttribute('src');
@@ -429,18 +468,35 @@
     radioRelease();
     radioSet(Radio.failures ? Radio.RETRYING : Radio.CONNECTING);
     Radio.since = Date.now();
+    Radio.moves = 0;
     radioA.src = station().url;
-    var p = radioA.play();
-    if (p && p.catch) p.catch(function (e) { if (Radio.wanted && radioA.getAttribute('src')) radioRetry('play: ' + e.name); });
+    // Only this connection's own failure: play() of the station before it is rejected too (AbortError) when another
+    // is picked while it was still connecting, and that made the new one wait 3 s and connect again.
+    var gen = Radio.gen, p = radioA.play();
+    if (p && p.catch) p.catch(function (e) { if (Radio.wanted && gen === Radio.gen) radioRetry('play: ' + e.name); });
     // A stream that never starts counts as a drop.
     Radio.timer = setTimeout(function () { if (Radio.state !== Radio.PLAYING) radioRetry('no sound after 25 s'); }, 25000);
   }
-  /** Waits a little longer each time (3 s, 6 s … up to 30 s) and tries again, for as long as it is wanted. */
+  /**
+   * Waits a little longer each time (3 s, 6 s … up to 30 s) and tries again, for as long as it is wanted. A station
+   * that fails twice before it ever played is down: the next one plays instead. Once round the list and it is the
+   * network: back to the chosen one.
+   */
   function radioRetry(why) {
     radioRelease();
     if (!Radio.wanted) return;
     Radio.failures++;
     note('radio ' + station().id + ' retry ' + Radio.failures + ': ' + why);
+    if (Radio.failures >= SKIP_AFTER && !Radio.settled) {
+      Radio.skip = (Radio.skip + 1) % DATA.STATIONS.length;
+      if (!Radio.skip) Radio.settled = true;
+      Radio.failures = 0;
+      note('radio moves on to ' + station().id);
+      radioSet(Radio.CONNECTING);
+      for (var k = 0; k < Radio.listeners.length; k++) Radio.listeners[k](Radio.state);
+      Radio.timer = setTimeout(radioConnect, 500);
+      return;
+    }
     radioSet(Radio.RETRYING);
     Radio.timer = setTimeout(radioConnect, Math.min(30000, 3000 * Radio.failures));
   }
@@ -449,10 +505,13 @@
     liveStop();
     Radio.wanted = true;
     Radio.failures = 0;
+    Radio.skip = 0;
+    Radio.settled = false;
     radioConnect();
   }
   function radioStop() {
     Radio.wanted = false;
+    Radio.skip = 0;
     radioRelease();
     radioSet(Radio.OFF);
   }
@@ -470,6 +529,8 @@
   }
   function radioSwitch(i) {
     S.station = DATA.STATIONS[i].id;
+    Radio.skip = 0;
+    Radio.settled = false;
     saveSettings();
     if (Radio.wanted) { Radio.failures = 0; radioConnect(); }
     for (var k = 0; k < Radio.listeners.length; k++) Radio.listeners[k](Radio.state);
@@ -479,24 +540,46 @@
     clearTimeout(Radio.timer);
     if (Radio.state !== Radio.PLAYING) note('radio ' + station().id + ' playing after ' + ((Date.now() - Radio.since) / 1000).toFixed(1) + ' s');
     Radio.failures = 0;
+    Radio.settled = true;
     radioSet(Radio.PLAYING);
   });
   radioA.addEventListener('error', function () {
-    if (!Radio.wanted || !radioA.getAttribute('src')) return;
-    radioRetry('error ' + (radioA.error ? radioA.error.code : '?'));
+    if (!Radio.wanted || !radioA.getAttribute('src') || !radioA.error) return;
+    radioRetry('error ' + radioA.error.code);
   });
   // A live stream never ends; if it does, the connection dropped.
   radioA.addEventListener('ended', function () { if (Radio.wanted) radioRetry('ended'); });
 
-  var Sound = { kind: null, onEnd: null };
+  /**
+   * A stream can stop without an error or an end (the network drops): the player just waits. Called once a second while
+   * w (Radio or Live) plays: true once its position has stood still for STALL_S. Only after it was seen moving, for a
+   * stream whose position the TV doesn't report.
+   */
+  var STALL_S = 20;
+  function stalled(w, media) {
+    var at = media.currentTime;
+    if (at !== w.at) { w.at = at; w.moves = (w.moves || 0) + 1; w.still = 0; return false; }
+    return ++w.still >= STALL_S && w.moves > 5;
+  }
+  function streamWatch() {
+    if (Radio.state === Radio.PLAYING && stalled(Radio, radioA)) radioRetry('stalled');
+    if (Live.state === Live.PLAYING && Live.v) {
+      if (stalled(Live, Live.v)) liveFail('stalled');
+      else if (++Live.good === 30) Live.tries = 0;
+    }
+  }
+
+  var Sound = { kind: null, onEnd: null, gen: 0 };
   /** The adhan, a voice preview or a spoken clip, on the second player. onEnd(ok) when it ends or fails. */
   function playSound(url, kind, onEnd) {
     stopSound();
     Sound.kind = kind;
     Sound.onEnd = onEnd || null;
     soundA.src = url;
-    var p = soundA.play();
-    if (p && p.catch) p.catch(function (e) { if (Sound.kind === kind) { note('sound ' + kind + ' failed: ' + e.name); soundDone(false); } });
+    // This sound's own failure only: the one it replaced is rejected too (AbortError), after this one has started,
+    // and stopped it (moving quickly down the adhan voices left silence).
+    var gen = ++Sound.gen, p = soundA.play();
+    if (p && p.catch) p.catch(function (e) { if (Sound.kind && gen === Sound.gen) { note('sound ' + kind + ' failed: ' + e.name); soundDone(false); } });
   }
   function stopSound() {
     if (!Sound.kind) return;
@@ -516,7 +599,7 @@
   soundA.addEventListener('playing', function () {
     if (Sound.kind && Sound.kind !== 'clip') note('sound ' + Sound.kind + ' playing ' + String(soundA.getAttribute('src')).split('/').pop() + ' (' + Math.round(soundA.duration || 0) + ' s long)');
   });
-  soundA.addEventListener('error', function () { if (Sound.kind && soundA.getAttribute('src')) soundDone(false); });
+  soundA.addEventListener('error', function () { if (Sound.kind && soundA.getAttribute('src') && soundA.error) soundDone(false); });
 
   /**
    * A spoken line (Announce.java): before_/now_/end_ + the prayer, jumuah for Friday Dhuhr. The radio is lowered.
@@ -533,8 +616,9 @@
     if (!name || (Sound.kind && Sound.kind !== 'clip')) return;
     if (kind === 'before_' && BEFORE_AS_NOW) kind = 'now_';
     if (JUMUAH_CLIPS && friday && prayer === DHUHR && kind !== 'end_') name = 'jumuah';
-    radioA.volume = 0.3;
+    // Lowered after it starts: a clip that replaces another first ends that one, which brings the radio back up.
     playSound('sounds/announce/' + kind + name + '.wav', 'clip');
+    radioA.volume = 0.3;
   }
 
   // ---------------------------------------------------------------- live from Makkah and Madinah (Live.java)
@@ -546,14 +630,16 @@
    * takes the rendition for the saved quality (S.liveQuality, else the nearest below) and, when it answers, that
    * rendition's live list (three segments) in place of its six-hour DVR list (~3600, 300 KB, read every few
    * seconds). The CDN ties each rendition to the User-Agent that read the master; here both are the page's own.
-   * One try: a failure says so. The <video> exists only while one plays, so a stopped one holds no decoder.
+   * A failure or a drop connects again after 2, 5 and 10 s, then says so. The <video> exists only while one plays, so a stopped one holds no decoder.
    */
   var Live = {
     OFF: 0, CONNECTING: 1, PLAYING: 2, FAILED: 3, CHANNELS: [7, 6],
     API: 'https://aloula.faulio.com/api/v1.1/channels/',
     state: 0, place: -1, gen: 0, renditions: [], height: 0, v: null, timer: 0, since: 0, full: false,
-    switching: false, refetched: false, listeners: []
+    switching: false, refetched: false, tries: 0, had: false, good: 0, listeners: []
   };
+  /** Seconds before each new try. */
+  var LIVE_AGAIN = [2, 5, 10];
 
   function liveGet(url, cb) {
     var x = new XMLHttpRequest();
@@ -581,7 +667,8 @@
     Live.place = which;
     Live.renditions = [];
     Live.height = 0;
-    Live.switching = Live.refetched = false;
+    Live.switching = Live.refetched = Live.had = false;
+    Live.tries = 0;
     Live.since = Date.now();
     liveSet(Live.CONNECTING);
     liveFetch(S.liveQuality);
@@ -635,7 +722,9 @@
         if (Live.v !== v || Live.state === Live.PLAYING) return;
         clearTimeout(Live.timer);
         note('live ' + Live.CHANNELS[Live.place] + ' ' + Live.height + 'p playing after ' + ((Date.now() - Live.since) / 1000).toFixed(1) + ' s');
-        Live.switching = false;
+        Live.switching = Live.refetched = false;
+        Live.had = true;
+        Live.good = 0;
         liveSet(Live.PLAYING);
       });
       v.addEventListener('error', function () {
@@ -644,11 +733,12 @@
         if (Live.switching && !Live.refetched) { Live.refetched = true; liveFetch(Live.height); }
         else liveFail('error ' + (v.error ? v.error.code : '?'));
       });
-      // A live stream never ends; if it does, the connection dropped. One try: it stops.
+      // A live stream never ends; if it does, the connection dropped.
       v.addEventListener('ended', function () { if (Live.v === v) liveFail('ended'); });
     }
     clearTimeout(Live.timer);
-    Live.timer = setTimeout(function () { if (gen === Live.gen && Live.state !== Live.PLAYING) liveFail('no picture after 25 s'); }, 25000);
+    Live.moves = 0;
+    Live.timer = setTimeout(function () { if (gen === Live.gen && Live.state !== Live.PLAYING) liveFail('no picture after 20 s'); }, 20000);
     v.src = url;
     var p = v.play();
     if (p && p.catch) p.catch(function (e) { if (gen === Live.gen && e.name !== 'AbortError') liveFail('play: ' + e.name); });
@@ -679,11 +769,17 @@
     v.load();
     if (v.parentNode) v.parentNode.removeChild(v);
   }
-  /** Couldn't play: everything is released, and the panel says so until it is stopped. */
+  /**
+   * Couldn't play, or dropped: everything is released and a fresh address asked for after 2, 5 and 10 s; after the
+   * third the panel says so until OK tries again or it is stopped. Half a minute of playing starts the count again.
+   */
   function liveFail(why) {
-    note('live ' + Live.CHANNELS[Live.place] + ' failed: ' + why);
+    note('live ' + Live.CHANNELS[Live.place] + ' failed: ' + why + (Live.tries < LIVE_AGAIN.length ? ', again in ' + LIVE_AGAIN[Live.tries] + ' s' : ''));
     liveRelease();
-    liveSet(Live.FAILED);
+    if (Live.tries >= LIVE_AGAIN.length) return liveSet(Live.FAILED);
+    Live.switching = Live.refetched = false;
+    liveSet(Live.CONNECTING);
+    Live.timer = setTimeout(function () { Live.since = Date.now(); liveFetch(S.liveQuality); }, LIVE_AGAIN[Live.tries++] * 1000);
   }
   /** Stops and releases everything; Home's strip and radio card come back. */
   function liveStop() {
@@ -698,9 +794,14 @@
   var home = screens.home = {
     lastMinute: -1, day: null, shift: 0, archFocused: false, lastRadio: null, card: null,
     build: buildHome,
-    show: function () { if (!home.card) focus(home.foot); },
+    // Back from another screen: the focus where it was left (the gear, a tile, All apps), else the arch's button.
+    show: function () {
+      var from = home.from;
+      home.from = null;
+      if (!home.card) focus(usable(from) ? from : home.foot);
+    },
     // The live video plays only on Home: Today's prayers, Settings, the call or the black screen stop it.
-    hide: function () { liveStop(); }
+    hide: function () { liveStop(); home.from = home.card ? null : cur; }
   };
 
   function buildHome() {
@@ -710,24 +811,46 @@
 
     var foot = home.foot = place(el('div', 't archfoot', e), 176, 904, 440, 72);
     foot.appendChild(icon('compass', 30, 1.8));
-    el('span', null, foot, t.today());
-    foot._ok = function () { openDay(); };
+    home.footText = el('span', null, foot, t.today());
+    foot._ok = function () { if (home.setClock) openTvSettings(); else openDay(); };
 
     var when = place(el('div', 'col when', e), 760, 56);
     home.clock = timeEl(when, 'clock disp num tnum');
     // Under the clock the Hijri date (with the city) first, then the Gregorian, smaller and in mist.
     home.date1 = el('div', null, when);
     home.date1.style.marginTop = '6px';
-    home.date2 = el('div', 'mist', when);
-    home.date2.style.cssText = 'margin-top:6px;font-size:24px';
+    home.date2 = el('div', 'mist gline', when);
+    home.date2.style.cssText = 'margin-top:6px;font-size:' + fs(24) + ';min-height:48px';
+    home.greg = el('span', null, home.date2);
+    // From a fast's first card until its Fajr, a chip on the Gregorian date's line («غدًا الاثنين: ثاني الأيام
+    // البيض»), gold until opened; OK shows the card again (Afnon's Home chip, DESIGN.md's Courtyard Order Rule). Up
+    // from the radio, Down from the header.
+    var chip = home.fastChip = el('div', 't fchip', home.date2);
+    home.fastChipIcon = chip.appendChild(icon('moon', 28, 1.8));
+    home.fastChipText = el('span', null, chip);
+    chip.style.display = 'none';
+    chip._ok = function () {
+      var f = home.fast;
+      if (!f) return;
+      // Under at= (a test) only until the page restarts, so the real fast's chip is still gold.
+      if (S.fastOpened !== f.key) {
+        S.fastOpened = f.key;
+        if (home.shift === 0) saveSettings();
+        chip.classList.remove('unread');
+      }
+      showFast(f, 'pinned');
+    };
+    chip._focus = function () { setArchFocused(false); setHints(home.hints, [t.hintOk(t.fastChip())]); };
 
     var gear = home.gear = placeEnd(el('div', 't gear', e), 96, 56, 72, 72);
     gear.appendChild(icon('gear', 34, 1.8));
+    el('span', 'gname', gear, t.settings());
     gear._ok = function () { openSettings(); };
     // Night mode, beside Settings: a full moon with a star while it is off, a sun while it is on.
     var night = home.night = placeEnd(el('div', 't gear', e), 96 + 72 + 20, 56, 72, 72);
     home.nightIcon = icon(S.night ? 'sun' : 'night', 34, 1.8);
     night.appendChild(home.nightIcon);
+    home.nightName = el('span', 'gname', night, S.night ? t.nightOff() : t.nightOn());
     night._ok = function () { setNight(!S.night); };
     night._focus = function () { setArchFocused(false); setHints(home.hints, [t.hintOk(S.night ? t.nightOff() : t.nightOn())]); };
     // Live from Makkah and Madinah, beside night mode: its list picks one (or Stop while one is on).
@@ -753,15 +876,17 @@
     buildLivePanel(e);
     home.hints = hintsEl(e, 760, 962);
 
-    foot._focus = function () { setArchFocused(true); setHints(home.hints, [t.hintOk(t.today()), t.hintRadio()]); };
+    foot._focus = function () { setArchFocused(true); setHints(home.hints, [t.hintOk(home.setClock ? t.clockSet() : t.today()), t.hintRadio()]); };
     gear._focus = function () { setArchFocused(false); setHints(home.hints, [t.hintOk(t.settings())]); };
-    home.nodes = [foot, gear, night, livePill, home.play, home.pick, home.dark, home.lFull, home.lOther, home.lStop];
     home.ready = true;
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { home.cellsKey = ''; fitCells(); });
   }
+  /** The TV's own settings, for a clock that isn't set. */
+  function openTvSettings() { luna('luna://com.webos.applicationManager/launch', { id: 'com.palm.app.settings' }); }
 
   function setArchFocused(f) {
     home.archFocused = f;
-    if (home.day) renderCountdown(home.arch, home.day, Date.now() + home.shift, f);
+    if (home.day) renderCountdown(home.arch, home.day, Date.now() + home.shift, f, true);
   }
 
   /** Bars: rounded bars from a common baseline, resting as steps (RadioBars.REST), breathing while it plays. */
@@ -806,7 +931,7 @@
     home.playIcon = icon('play', 26, 2);
     play.appendChild(home.playIcon);
     el('span', 'gap', play);
-    home.playLabel = el('span', null, play);
+    home.playLabel = el('span', 'plbl', play);
     play._ok = radioToggle;
     var pick = home.pick = el('div', 't rbtn', btns);
     pick.appendChild(icon('radio', 26, 2));
@@ -847,7 +972,9 @@
       b._focus = function () { setArchFocused(false); setHints(home.hints, [t.hintOk(b._label.textContent)]); };
       return b;
     }
-    home.lFull = btn('expand', t.fullScreen(), function () { liveFull(true); });
+    home.lFull = btn('expand', t.fullScreen(), function () {
+      if (Live.state === Live.FAILED) liveStart(Live.place); else liveFull(true);
+    });
     home.lOther = btn('live', '', function () { liveStart(1 - Live.place); });
     home.lStop = btn('stop', t.radioStop(), function () { liveStop(); focus(home.livePill); });
     Live.listeners.push(styleLive);
@@ -863,10 +990,13 @@
       return;
     }
     var places = t.livePlaces();
-    setText(home.liveWords, places[Live.place] + t.sep() + t.liveStatus(Live.state) +
+    var failed = Live.state === Live.FAILED, status = t.liveStatus(Live.state, Live.had);
+    setText(home.lFull._label, failed ? t.tryAgain() : t.fullScreen());
+    if (cur === home.lFull) cur._focus();
+    setText(home.liveWords, places[Live.place] + t.sep() + status +
       (Live.state === Live.PLAYING && Live.height ? t.sep() + t.d(Live.height + 'p') : ''));
     setText(home.lOther._label, places[1 - Live.place]);
-    setText(home.panelMsg, Live.state === Live.PLAYING ? '' : t.liveStatus(Live.state));
+    setText(home.panelMsg, Live.state === Live.PLAYING ? '' : status);
     home.panelMsg.style.display = Live.state === Live.PLAYING ? 'none' : '';
   }
 
@@ -882,7 +1012,10 @@
     else if (Live.place >= 0) focus(home.lFull);
   }
 
-  /** The Live pill's list: Makkah, Madinah, and Stop while one is on. */
+  /**
+   * The Live pill (as Afnon's TCL build does): with nothing on it plays Makkah at once; with a mosque on it goes
+   * down to the buttons under the panel (Full screen, the other mosque, Stop). A failed stream is tried again.
+   */
   function chooseLive() {
     if (Live.place < 0 || Live.state === Live.FAILED) liveStart(Live.place < 0 ? 0 : Live.place);
     focus(home.lFull);
@@ -931,19 +1064,33 @@
       home.day = dayAt(now + 1000);
       renderHomeMinute(now);
     }
-    renderCountdown(home.arch, home.day, now, home.archFocused);
+    renderCountdown(home.arch, home.day, now, home.archFocused, true);
   }
 
   function renderHomeMinute(now) {
     var day = home.day, a = home.arch, n = names(day);
     setTime(home.clock, now);
     setText(home.date1, hijriText(day) + t.sep() + t.city());
-    setText(home.date2, t.gregorianDate(clock.wall(now)));
+    setText(home.greg, t.gregorianDate(clock.wall(now)));
+    var fast = home.fast = fastUpcoming(day, now);
+    var chip = home.fastChip;
+    if (fast) {
+      setText(home.fastChipText, t.fastHome(fast.kind, fast.day, fast.weekday, fast.tomorrow));
+      setIcon(home.fastChipIcon, FAST_ICONS[fast.kind]);
+      chip.classList.toggle('unread', S.fastOpened !== fast.key);
+    }
+    chip.style.display = fast ? '' : 'none';
+    if (!fast && cur === chip) focus(home.foot);
     var nextTime = clockText(day.nextTime);
     var label = t.nextPrayer(), name = n[day.nextIndex];
-    var sub = t.adhanAt() + ' ' + nextTime + t.sep() + t.city(), sub2 = '';
+    // When the next prayer's adhan is off (all of them, or its own bell), the arch says so instead of promising one:
+    // «4:53 ص · الأذان متوقف · قلقيلية» (Afnon's design review).
+    var adhanOn = S.adhan && S.bells[day.nextIndex];
+    var sub = (adhanOn ? t.adhanAt() + ' ' + nextTime : nextTime + t.sep() + t.bell(false)) + t.sep() + t.city(), sub2 = '';
     if (day.friday && day.nextIndex === DHUHR) label = t.jumuahLabel();
+    // From 1 Rajab the days to Ramadan (Al-Kahf keeps the line on Fridays).
     if (day.kahf) sub2 = t.kahf();
+    else if (day.toRamadan > 0) sub2 = t.ramadanIn(day.toRamadan);
     if (day.ramadan) {
       sub2 = t.suhoorEnds(clockText(day.suhoorEnd));
       if (day.nextIndex === MAGHRIB) {
@@ -970,6 +1117,20 @@
       setText(c.nm, n[i]);
       setTime(c.tm, day.times[i]);
     }
+    fitCells();
+  }
+
+  /** The six times share the largest size (44 to 30px) at which the widest of them, ص/م and all, fits its cell. */
+  function fitCells() {
+    var key = home.cells.map(function (c) { return c.tm._t + c.cls; }).join();
+    if (home.cellsKey === key || !home.el.classList.contains('on') || !home.cells[0].el.offsetWidth) return;
+    home.cellsKey = key;
+    var px = 46, over;
+    do {
+      px -= 2;
+      home.el.style.setProperty('--cell', px + 'px');
+      over = home.cells.some(function (c) { return c.tm.scrollWidth > c.tm.clientWidth; });
+    } while (over && px > 30);
   }
 
   /** design/FocusMap.dc.html for the LG Home, written for LTR; in Arabic Left/Right swap. */
@@ -978,6 +1139,7 @@
     // Full screen: ▲▼ or OK open the quality list, Back comes out.
     if (Live.full) {
       if (k === KEY.BACK) liveFull(false);
+      else if (k === KEY.OK && Live.state === Live.FAILED) liveStart(Live.place);
       else if (k === KEY.UP || k === KEY.DOWN || k === KEY.OK) chooseQuality();
       return;
     }
@@ -995,7 +1157,12 @@
     // While the live panel is on, its buttons stand where the radio card's were.
     var living = Live.place >= 0;
     var radio = living ? home.lFull : home.lastRadio || home.play;
-    if (cur === home.foot) to = toEnd ? (living ? home.lFull : home.play) : up ? home.gear : null;
+    // The fasting chip stands between the header and the radio card.
+    var chip = !living && home.fastChip.style.display !== 'none' ? home.fastChip : null;
+    if (cur === home.fastChip) to = toStart ? home.foot : up ? home.gear : down ? radio : null;
+    else if (chip && down && (cur === home.gear || cur === home.night || cur === home.livePill)) to = chip;
+    else if (chip && up && (cur === home.play || cur === home.pick || cur === home.dark)) to = chip;
+    else if (cur === home.foot) to = toEnd ? (living ? home.lFull : home.play) : up ? home.gear : null;
     else if (cur === home.gear) to = down ? radio : toStart ? home.night : null;
     else if (cur === home.night) to = down ? radio : toEnd ? home.gear : toStart ? home.livePill : null;
     else if (cur === home.livePill) to = down ? radio : toEnd ? home.night : toStart ? home.foot : null;
@@ -1015,7 +1182,7 @@
   function showReminder() {
     if (!home.ready) return;
     if (home.card) dismissReminder();
-    var now = Date.now(), day = dayAt(now), n = names(day);
+    var now = Date.now() + home.shift, day = dayAt(now), n = names(day);
     var card = home.card = el('div', 'card', home.el);
     placeEnd(card, 96, 1080 - 56 - 300);
     card.style.top = '';
@@ -1040,8 +1207,113 @@
     if (!home.card) return;
     home.el.removeChild(home.card);
     home.card = null;
-    if (screen === home) focus(home.foot);
+    // Back to what had the focus: the fasting cards come and go by themselves, up to five times a day.
+    if (screen === home) focus(usable(home.cardReturn) ? home.cardReturn : home.foot);
+    home.cardReturn = null;
   }
+  // ---------------------------------------------------------------- the fasting card (Afnon's TCL build)
+
+  /**
+   * The fast this moment comes before (Afnon's Fasts.upcoming): the one whose card is due after the latest prayer, so
+   * from 10 minutes after Fajr of the day before; else, from midnight until its Fajr, the fast that is today.
+   * Prayer.fastInfo plus tomorrow and suhoor (its Fajr), or null.
+   */
+  function fastUpcoming(d, nowMs) {
+    var f = P.fastDue(clock, d.times[DHUHR], P.fastSlot(d.times, nowMs), S.hijri, S.fasts);
+    if (f) f.tomorrow = true;
+    // After midnight, before Fajr (Sunrise is still today's: after Isha the day's Fajr is tomorrow's).
+    else if (nowMs < d.times[FAJR] && nowMs < d.times[SUNRISE]) {
+      var kind = P.fastKind(d.hijriMonth, d.hijriDay, d.weekday, S.fasts);
+      if (kind < 0) return null;
+      f = P.fastInfo(kind, { day: d.hijriDay, month: d.hijriMonth, year: d.hijriYear }, d.weekday, 'today');
+      f.tomorrow = false;
+    } else return null;
+    f.suhoor = d.suhoorEnd;
+    return f;
+  }
+
+  var FAST_CARD_MS = 20000, QUIET_CARD_MS = 8000, PINNED_CARD_MS = 120000;
+  /** Each kind's icon (Fasts.icon): the full moon, the Kaaba, Arafah's hill, the moon, and a calendar for Mon/Thu. */
+  var FAST_ICONS = ['fullmoon', 'kaaba', 'mountain', 'moon', 'moon', 'moon', 'calendar', 'calendar'];
+  /**
+   * A voluntary fast (f: fastUpcoming): its icon, its day among its days as dots, the hadith on its virtue with the
+   * source, and the fast's weekday and date with suhoor's end as a pill; at the bottom end like the reminder card,
+   * with Got it. Monday and Thursday are quiet (a smaller title and icon, as they come every week), but their first
+   * card has its hadith too, like every other fast (Afnon has none for them). A fast on a Monday or Thursday
+   * adds «يوافق يوم الاثنين، فاجمع فيه بين النيتين» and Ibn Baz's words. mode 'short' (the prayers after its first
+   * card): no hadith or source, 8 s; 'pinned' (from Home's chip): until Back, 2 minutes at most.
+   */
+  function showFast(f, mode) {
+    if (!home.ready) return;
+    if (home.card) dismissReminder();
+    var kind = f.kind, quiet = P.fastQuiet(kind), short = mode === 'short';
+    var card = home.card = el('div', 'card fastcard' + (kind === P.ARAFAH ? ' arafah' : '') + (quiet ? ' quiet' : ''), home.el);
+    placeEnd(card, 96, 0);
+    card.style.top = '';
+    card.style.bottom = '56px';
+    var row = el('div', 'frow', card);
+    row.appendChild(icon(FAST_ICONS[kind], quiet ? 52 : 64, 1.6, 'ficon'));
+    var words = el('div', 'fwords', row);
+    el('div', 'lbl caps', words, t.fastLabel());
+    // One wording with Home's chip; English keeps its short title while the fast is tomorrow (the weekday would wrap
+    // it, and the last row names it anyway).
+    el('div', 'title dispb', words, quiet || (!t.ar && f.tomorrow) ? t.fastTitle(kind, f.day)
+      : t.fastHome(kind, f.day, f.weekday, f.tomorrow));
+    var detail = t.fastDetail(kind, f.day);
+    if (detail) el('div', 'sub', words, detail);
+    var dots = P.fastDots(kind, f.day);
+    if (dots) {
+      var dr = el('div', 'fdots', words);
+      for (var i = 0; i < dots[0]; i++) el('i', i === dots[1] ? 'on' : null, dr);
+    }
+    if (f.also) {
+      el('div', 'fboth', words, t.fastBoth(f.weekday));
+      if (!short) el('div', 'fbothsrc', words, t.fastBothSource());
+    }
+    var virtue = short ? null : t.fastVirtue(kind);
+    if (virtue) {
+      el('div', 'frule', card);
+      el('div', 'fquote', card, virtue);
+      el('div', 'fsrc', card, t.fastSource(kind));
+    }
+    var last = el('div', 'flast', card);
+    el('span', 'fdate', last, t.fastDate(f.weekday, f.day, f.month));
+    el('span', 'fpill', last, t.suhoorEnds(clockText(f.suhoor)));
+    var btns = el('div', 'btns', card);
+    var ok = el('div', 't cbtn fill', btns, t.apOk());
+    ok._ok = dismissReminder;
+    home.cardFor = f.suhoor;
+    home.cardOk = home.cardDay = ok;
+    home.cardReturn = cur;
+    focus(ok);
+    setHints(home.hints, [t.hintOk(t.apOk()), t.hintBackHome().replace(t.home(), t.dismiss())]);
+    clearTimeout(home.cardTimer);
+    home.cardTimer = setTimeout(function () { if (home.card === card) dismissReminder(); },
+      mode === 'pinned' ? PINNED_CARD_MS : short ? QUIET_CARD_MS : FAST_CARD_MS);
+  }
+  /**
+   * The fast's card, once per prayer before it, when it is due and Home is in front; the first for a fast is the full
+   * one. With at= (a test) it runs at Home's moved clock and remembers only until the page restarts, so the real
+   * day still has its cards.
+   */
+  var testFasted = '', testFull = '';
+  function fastTick(nowMs) {
+    if (screen !== home || home.card || dream.on || offv.on || ch.on) return;
+    var test = home.shift !== 0;
+    if (test) nowMs += home.shift;
+    var d = test ? dayAt(nowMs) : watch.day, f = fastUpcoming(d, nowMs);
+    if (!f || !f.tomorrow) return;
+    if (f.slotKey === (test ? testFasted : S.fasted)) return;
+    var full = f.key !== (test ? testFull : S.fastFull);
+    if (test) { testFasted = f.slotKey; testFull = f.key; }
+    else {
+      S.fasted = f.slotKey;
+      S.fastFull = f.key;
+      saveSettings();
+    }
+    showFast(f, full ? null : 'short');
+  }
+
   function cardKey(k) {
     if (k === KEY.BACK) return dismissReminder();
     if (k === KEY.OK) return cur && cur._ok && cur._ok();
@@ -1081,9 +1353,18 @@
     pill.style.padding = '0 28px';
     pill.appendChild(icon('back', 28, 2, 'flip'));
     var hl = el('span', null, pill, t.home());
-    hl.style.cssText = 'font-size:24px;margin:0 12px';
+    hl.style.cssText = 'font-size:' + fs(24) + ';margin:0 12px';
     pill._ok = function () { show('home'); };
     pill._focus = function () { setHints(day.hints, [t.hintOk(t.home())]); };
+
+    // The day in detail, beside the Home pill (on its start side), once the Home pill has its width.
+    var dp = day.detailsPill = placeEnd(el('div', 't pill clear', e), 96, 56, null, 72);
+    dp.style.padding = '0 28px';
+    var dl = el('span', null, dp, t.day('open'));
+    dl.style.cssText = 'font-size:' + fs(24);
+    dp._ok = openDayTimes;
+    dp._focus = function () { setHints(day.hints, [t.hintOk(t.day('open')), t.day('hintDetails')]); };
+    setTimeout(function () { dp.style[rtl ? 'left' : 'right'] = (96 + pill.offsetWidth + 16) + 'px'; }, 0);
 
     day.rows = [];
     for (var i = 0; i < 6; i++) day.rows.push(dayRow(e, i));
@@ -1123,7 +1404,7 @@
     day.dial = dial(q, 260);
     day.dial.svg.style.marginTop = '14px';
     day.northLabel = el('div', 'mist', q);
-    day.northLabel.style.cssText = 'font-size:20px;margin-top:8px';
+    day.northLabel.style.cssText = 'font-size:' + fs(20) + ';margin-top:8px';
     day.degrees = el('div', 'deg disp num ltr', q);
     day.direction = el('div', 'dir', q);
     day.qHint = el('div', 'hint', q);
@@ -1156,7 +1437,7 @@
 
   /** Every second: countdown and row statuses. Once a minute, or when a prayer time arrives: everything else. */
   function renderDay(force) {
-    var now = Date.now();
+    var now = Date.now() + home.shift;
     var minute = Math.floor(now / 60000);
     var arrived = day.d && Text.secondsUntil(day.d.nextTime, now) === 0;
     if (force || arrived || minute !== day.lastMinute || !day.d) {
@@ -1220,7 +1501,8 @@
     for (i = 0; i < 6; i++) if (rows[i].el === cur) from = i;
     var to = null;
     if (cur === day.room) to = k === KEY.LEFT ? rows[day.lastRow].el : k === KEY.UP ? day.homePill : null;
-    else if (cur === day.homePill) to = k === KEY.DOWN ? rows[0].el : null;
+    else if (cur === day.homePill) to = k === KEY.DOWN ? rows[0].el : k === KEY.LEFT ? day.detailsPill : null;
+    else if (cur === day.detailsPill) to = k === KEY.RIGHT ? day.homePill : k === KEY.DOWN ? rows[0].el : null;
     else if (from < 0) to = rows[day.d.nextIndex].el;
     else if (k === KEY.RIGHT) to = day.room;
     else if (k === KEY.UP) to = from === 0 ? day.homePill : rows[from - 1].el;
@@ -1240,9 +1522,9 @@
       var box = el('div', 'box', p.scrim);
       box.style.cssText = 'width:1100px;left:410px;top:170px;padding:48px 56px';
       var title = el('div', 'dispb gold', box, t.roomTitle());
-      title.style.cssText = 'font-size:52px;line-height:1.2';
+      title.style.cssText = 'font-size:' + fs(52) + ';line-height:1.2';
       var tip = el('div', null, box, t.roomTip());
-      tip.style.cssText = 'font-size:26px;line-height:1.6;margin-top:20px';
+      tip.style.cssText = 'font-size:' + fs(26) + ';line-height:1.6;margin-top:20px';
       var body = el('div', 'row', box);
       body.style.marginTop = '32px';
       p.dial = dial(body, 240);
@@ -1251,9 +1533,9 @@
       p.value = el('div', 'disp', vals);
       p.value.style.cssText = 'font-size:64px;line-height:1.1';
       p.where = el('div', null, vals);
-      p.where.style.cssText = 'font-size:28px;color:var(--gold2)';
+      p.where.style.cssText = 'font-size:' + fs(28) + ';color:var(--gold2)';
       var keys = el('div', 'mist', box, t.roomKeys());
-      keys.style.cssText = 'font-size:22px;margin-top:32px;white-space:pre';
+      keys.style.cssText = 'font-size:' + fs(22) + ';margin-top:32px;white-space:pre';
     }
     day.picker.facing = S.facing < 0 ? 0 : S.facing;
     day.picker.on = true;
@@ -1276,7 +1558,7 @@
     if (saveIt) { S.facing = day.picker.facing; saveSettings(); }
     closePickerView();
     if (day.fromSettings) return leaveDay();
-    renderDayMinute(Date.now());
+    renderDayMinute(Date.now() + home.shift);
     focus(day.room);
     day.room._focus();
   }
@@ -1292,9 +1574,1056 @@
     renderPicker();
   }
 
+  // ---------------------------------------------------------------- The day in detail (Afnon's DayTimesActivity)
+
+  /*
+   * Opened from Today's prayers: the prayer times with the five forbidden times, and the chosen and necessity times
+   * of Asr (until the sun yellows) and Isha (until the middle of the night). Three looks, drawn on one canvas: OK
+   * turns to the next look and remembers it (S.dayShape); the arrows move between the windows (or the prayers, in
+   * the one prayer at a time look); Back returns to now, then to Today's prayers.
+   *
+   * The forbidden times by the sun are estimates: 15 minutes after sunrise, 10 before Dhuhr, 15 before Maghrib,
+   * after Ibn Uthaymeen (Fatawa Nur ala al-Darb); they show with a ≈. Every window shows its hadith, word for word
+   * as Afnon checked it in Shamela (Text.day "q.<id>" and "src.<id>"): Muslim 612, 681, 831, 832; al-Bukhari 586,
+   * 1145. Drawn in the Arabic layout's coordinates; English mirrors them, as in Afnon.
+   */
+  var DT_HALF = 0, DT_TURN = 1, DT_BAND = 2, DT_LOOKS = 3;
+  var W_PRAYER = 0, W_NEED = 1, W_FREE = 2, W_STRICT = 3, W_SOFT = 4;
+  var SUNRISE_MIN = 15, ZENITH_MIN = 10, YELLOW_MIN = 15;
+
+  function Win(id, a, b, kind, strict) {
+    this.id = id; this.a = a; this.b = b; this.kind = kind; this.strict = !!strict;
+  }
+  Win.prototype.isStrict = function () { return this.kind === W_STRICT || this.strict; };
+  Win.prototype.has = function (x) { return x >= this.a && x < this.b; };
+
+  var dt = screens.daytimes = {
+    look: 0, focus: -1, page: -1, nowPage: 0, lastMinute: -1, m: null, tr: null, anim: 0,
+    build: buildDayTimes,
+    show: function () {
+      blur();
+      dt.look = Math.max(0, Math.min(DT_LOOKS - 1, S.dayShape | 0));
+      dt.lastMinute = -1;
+      dtCompute(dtNow());
+      dtDefaults();
+      dtHeader();
+      dtHints();
+      dtDraw();
+      // The faces the canvas uses may still be loading the first time: draw again once they are in.
+      if (document.fonts && document.fonts.load && !dt.fontsAsked) {
+        dt.fontsAsked = true;
+        var faces = ['400 26px Alexandria', '500 26px Alexandria', '600 26px Alexandria', '400 26px Amiri',
+          '700 26px Amiri', '400 26px Marcellus'];
+        var left = faces.length;
+        var done = function () { if (--left === 0 && screen === dt) { dtHeader(); dtDraw(); } };
+        faces.forEach(function (f) { document.fonts.load(f).then(done, done); });
+      }
+    }
+  };
+
+  function openDayTimes() { show('daytimes'); }
+
+  /** Home's moved clock (at=) moves this screen too, so its looks can be checked at any time of day. */
+  function dtNow() { return Date.now() + home.shift; }
+
+  function buildDayTimes() {
+    var e = dt.el = el('div', 'screen', stage);
+    e.id = 'daytimes';
+    var c = dt.canvas = el('canvas', null, e);
+    c.width = 1920;
+    c.height = 1080;
+    c.style.cssText = 'position:absolute;left:0;top:0;width:1920px;height:1080px';
+    dt.ctx = c.getContext('2d');
+    var head = dt.head = place(el('div', 'col', e), 96, 56);
+    var title = el('div', 'dispb', head, t.day('title'));
+    title.style.cssText = 'font-size:' + fs(52) + ';line-height:1.1';
+    dt.dates = el('div', 'mist', head);
+    dt.dates.style.cssText = 'font-size:' + fs(26) + ';margin-top:8px';
+    dt.hints = hintsEl(e, 96, 984);
+  }
+
+  function dtHeader() {
+    var m = dt.m, d = dayAt(dtNow());
+    setText(dt.dates, hijriText(d) + t.sep() + t.gregorianDate(clock.wall(dtNow())) + t.sep() + t.city());
+    dt.headW = dt.head.offsetWidth || 720;
+    dt.headH = dt.head.offsetHeight || 120;
+    return m;
+  }
+
+  /** The hint line; while a window is picked, Back goes back to now. */
+  function dtHints() {
+    setHints(dt.hints, [
+      t.day(dt.look === DT_TURN ? 'hintPrayer' : 'hintMoveLR'),
+      t.day('hintLook', t.day('look' + (dt.look + 1) % DT_LOOKS)),
+      t.day(dt.focus >= 0 ? 'hintNow' : 'hintBack')
+    ]);
+  }
+
+  /**
+   * At rest nothing is picked (gold means focus, and the screen opens on now, not on a choice); the first arrow
+   * picks what is happening now. The one prayer at a time look opens on the current prayer's page.
+   */
+  function dtDefaults() {
+    if (dt.look === DT_TURN) dt.page = dt.m.nowPage;
+    else dt.focus = -1;
+  }
+
+  // ---- the model, in minutes from the day's origin (its Fajr); refreshed each minute
+
+  function dtCompute(nowMs) {
+    var s = { method: method(), madhab: S.madhab, adjust: S.adjust };
+    // The day runs from Fajr to the next Fajr: before today's Fajr, it is still yesterday's.
+    var today = P.timesFor(s, clock, nowMs, 0);
+    var back = nowMs < today[FAJR] ? -1 : 0;
+    var base = back === 0 ? today : P.timesFor(s, clock, nowMs, -1);
+    var next = P.timesFor(s, clock, nowMs, back + 1);
+    var m = { origin: base[FAJR] };
+    function mm(ms) { return (ms - m.origin) / 60000; }
+    m.fajr = 0;
+    m.sunrise = mm(base[SUNRISE]);
+    m.dhuhr = mm(base[DHUHR]);
+    m.asr = mm(base[ASR]);
+    m.maghrib = mm(base[MAGHRIB]);
+    m.isha = mm(base[ISHA]);
+    m.fajrNext = mm(next[FAJR]);
+    m.now = mm(nowMs);
+    m.sunriseEnd = m.sunrise + SUNRISE_MIN;
+    m.zenith = m.dhuhr - ZENITH_MIN;
+    m.yellow = m.maghrib - YELLOW_MIN;
+    var night = m.fajrNext - m.maghrib;
+    m.half = Math.round(m.maghrib + night / 2);
+    m.lastThird = Math.round(m.maghrib + night * 2 / 3);
+    // On a short summer night (Zurich in June) Isha can come after the middle of the night: only its necessity time.
+    var brief = m.brief = m.half <= m.isha;
+    if (brief) m.half = m.isha;
+
+    var n = m.names = t.prayerNames();
+    if (back === 0 && dayAt(nowMs).friday) n[DHUHR] = t.jumuah();
+
+    var wFajr = new Win('fajr', m.fajr, m.sunrise, W_PRAYER), wAfterFajr = new Win('afterFajr', m.fajr, m.sunrise, W_SOFT),
+      wSun = new Win('sunrise', m.sunrise, m.sunriseEnd, W_STRICT), wDuha = new Win('duha', m.sunriseEnd, m.zenith, W_FREE),
+      wZen = new Win('zenith', m.zenith, m.dhuhr, W_STRICT), wDhuhr = new Win('dhuhr', m.dhuhr, m.asr, W_PRAYER),
+      wAsr = new Win('asr', m.asr, m.yellow, W_PRAYER), wAfterAsr = new Win('afterAsr', m.asr, m.maghrib, W_SOFT),
+      wYellow = new Win('yellow', m.yellow, m.maghrib, W_NEED, true), wMaghrib = new Win('maghrib', m.maghrib, m.isha, W_PRAYER),
+      wIsha = new Win('isha', m.isha, m.half, W_PRAYER), wNeed = new Win('ishaNeed', m.half, m.fajrNext, W_NEED);
+    m.wins = [wFajr, wAfterFajr, wSun, wDuha, wZen, wDhuhr, wAsr, wAfterAsr, wYellow, wMaghrib].concat(brief ? [wNeed] : [wIsha, wNeed]);
+    m.main = m.wins.filter(function (w) { return w.kind !== W_SOFT; });
+
+    m.nextStart = m.fajrNext;
+    var starts = [m.fajr, m.dhuhr, m.asr, m.maghrib, m.isha];
+    for (var i = 0; i < starts.length; i++) if (starts[i] > m.now) { m.nextStart = starts[i]; break; }
+
+    // One prayer at a time
+    function page(tab, name, endName, a, b) {
+      return { tab: tab, name: name, endName: endName, a: a, b: b, marks: [], markNames: [], segs: [], soft: null, extra: null };
+    }
+    var pages = m.pages = [], p;
+    p = page(n[0], n[0], t.day('sunUp'), m.fajr, m.sunriseEnd);
+    p.marks.push(m.sunrise); p.markNames.push(n[1]);
+    p.segs.push(wFajr, wSun); p.soft = wAfterFajr;
+    pages.push(p);
+    p = page(t.day('duha'), t.day('pageDuha'), n[2], m.sunrise, m.dhuhr);
+    p.marks.push(m.sunriseEnd, m.zenith); p.markNames.push(t.day('sunUp'), t.day('zenithMark'));
+    p.segs.push(wSun, wDuha, wZen);
+    pages.push(p);
+    p = page(n[2], n[2], n[3], m.dhuhr, m.asr);
+    p.segs.push(wDhuhr);
+    pages.push(p);
+    p = page(n[3], n[3], n[4], m.asr, m.maghrib);
+    p.marks.push(m.yellow); p.markNames.push(t.day('yellowing'));
+    p.segs.push(wAsr, wYellow); p.soft = wAfterAsr;
+    pages.push(p);
+    p = page(n[4], n[4], n[5], m.maghrib, m.isha);
+    p.segs.push(wMaghrib);
+    pages.push(p);
+    p = page(n[5], n[5], n[0], m.isha, m.fajrNext);
+    if (!brief) { p.marks.push(m.half); p.markNames.push(t.day('half')); p.segs.push(wIsha); }
+    if (m.lastThird > m.isha) { p.marks.push(m.lastThird); p.markNames.push(t.day('lastThird')); }
+    p.segs.push(wNeed);
+    p.extra = [t.day('lastThird.row'), t.day('lastThird.why'), t.day('from', dtTm(m, m.lastThird))];
+    pages.push(p);
+    m.nowPage = 0;
+    for (i = 0; i < pages.length; i++) if (m.now >= pages[i].a && m.now < pages[i].b) m.nowPage = i;
+    dt.m = m;
+  }
+
+  /** A time of the day; the three edges set by estimate carry a ≈. */
+  function dtTm(m, x) {
+    var s = clockText(m.origin + Math.round(x * 60000));
+    return x === m.sunriseEnd || x === m.zenith || x === m.yellow ? '≈' + s : s;
+  }
+  function dtRange(m, a, b) { return (t.ar ? '‏' : '') + dtTm(m, a) + ' – ' + dtTm(m, b); }
+  /** A stretch of time as h:mm, rounded up to the minute, as Home's countdown writes it. */
+  function dtDur(from, to) {
+    var x = Math.max(0, Math.ceil(to - from - 1e-6));
+    return t.d(Math.floor(x / 60) + ':' + (x % 60 < 10 ? '0' : '') + (x % 60));
+  }
+
+  /** The forbidden time going on now (a strict one before the soft one under it), else the next one. */
+  function dtRestriction(m) {
+    var fs = [
+      [W_SOFT, 'r.afterFajr', m.fajr, m.sunrise], [W_STRICT, 'r.sunrise', m.sunrise, m.sunriseEnd],
+      [W_STRICT, 'r.zenith', m.zenith, m.dhuhr], [W_SOFT, 'r.afterAsr', m.asr, m.maghrib], [W_STRICT, 'r.yellow', m.yellow, m.maghrib]
+    ];
+    var inn = null, next = null;
+    fs.forEach(function (f) {
+      if (m.now >= f[2] && m.now < f[3] && (!inn || f[0] === W_STRICT)) inn = f;
+      if (f[2] > m.now && (!next || f[2] < next[2])) next = f;
+    });
+    if (inn) return [inn[0], t.day('r.now', t.day(inn[1]), dtTm(m, inn[3]))];
+    if (!next) return [W_SOFT, t.day('r.next', t.day('r.afterFajr'), dtTm(m, m.fajrNext))];
+    return [next[0], t.day('r.next', t.day(next[1]), dtTm(m, next[2]))];
+  }
+
+  function dtCurrentMain(m) {
+    for (var i = 0; i < m.main.length; i++) if (m.main[i].has(m.now)) return i;
+    return -1;
+  }
+
+  // ---- time and keys
+
+  function renderDayTimes() {
+    var nowMs = dtNow(), minute = Math.floor(nowMs / 60000);
+    if (minute === dt.lastMinute) return;
+    var first = dt.lastMinute === -1;
+    dt.lastMinute = minute;
+    if (first) return;
+    dtCompute(nowMs);
+    dtHeader();
+    dtDraw();
+  }
+
+  function dayTimesKey(k) {
+    var m = dt.m;
+    if (k === KEY.BACK) {
+      if (dt.look !== DT_TURN && dt.focus >= 0) {
+        dt.focus = -1;
+        dtHints();
+        dtDraw();
+      } else {
+        show('day');
+        if (day.detailsPill) focus(day.detailsPill);
+      }
+      return;
+    }
+    if (k === KEY.OK) {
+      dt.look = (dt.look + 1) % DT_LOOKS;
+      S.dayShape = dt.look;
+      saveSettings();
+      dt.focus = -1;
+      dtDefaults();
+      dtHints();
+      dtDraw();
+      return;
+    }
+    // Later in the day is Left in Arabic, where time reads right to left; Right in English.
+    var later = rtl ? KEY.LEFT : KEY.RIGHT, earlier = rtl ? KEY.RIGHT : KEY.LEFT;
+    var step = k === later ? 1 : k === earlier ? -1 : 0;
+    if (!step) return;
+    if (dt.look === DT_TURN) {
+      var np = dt.page + step;
+      if (np < 0 || np >= m.pages.length) return;
+      dt.page = np;
+      dtTurn(step);
+    } else {
+      dt.focus = dt.focus < 0 ? Math.max(0, dtCurrentMain(m)) : Math.max(0, Math.min(m.main.length - 1, dt.focus + step));
+      dtHints();
+      dtDraw();
+    }
+  }
+
+  /*
+   * The one prayer at a time look turns to the next page (Afnon swings the whole page, words and all, by 24°; here
+   * nothing that is read ever tilts): the old page fades out (TURN_OUT), the new ring sweeps along time from the
+   * page's start (from its end when going back) (TURN_SWEEP), each mark's name comes as the sweep reaches its tick,
+   * and the middle and the table fade in with a small rise, row after row. The tabs change at once: they show focus.
+   */
+  var TURN_OUT = 120, TURN_WORDS_OUT = 60, TURN_SWEEP = 380, TURN_TEXT_FROM = 110, TURN_TEXT = 230, TURN_ROW_STEP = 35, TURN_END = 560;
+  function dtTurn(dir) {
+    dt.tr = { from: dt.page - dir, page: dt.page, dir: dir, start: Date.now() };
+    cancelAnimationFrame(dt.anim);
+    (function frame() {
+      dtDraw();
+      if (dt.tr && Date.now() - dt.tr.start < TURN_END) dt.anim = requestAnimationFrame(frame);
+      else { dt.tr = null; dtDraw(); }
+    })();
+  }
+  function easeOut(x) { x = Math.max(0, Math.min(1, x)); return 1 - (1 - x) * (1 - x) * (1 - x); }
+
+  // ---- drawing helpers (Arabic coordinates; English mirrors them)
+
+  var DT_C = {};
+  /** The colour set, read from the page's tokens so night mode draws in its own colours. */
+  function dtColours() {
+    var cs = getComputedStyle(html), key = html.className;
+    if (DT_C.key === key) return DT_C;
+    function v(n) { return cs.getPropertyValue(n).trim(); }
+    DT_C = {
+      key: key, l950: v('--side'), l900: v('--lapis9'), l800: v('--lapis8'), l700: v('--lapis7'), l800_60: v('--past'),
+      ink: v('--ink'), mist: v('--mist'), gold: v('--gold'), line: v('--line'), cur: v('--now-bg'), curText: v('--now-fg')
+    };
+    DT_C.hatch = dtHatch(10, DT_C.l950, dtAlpha(DT_C.mist, 0.75), 3.2);
+    DT_C.hatchSoft = dtHatch(13, null, dtAlpha(DT_C.mist, 0.42), 2);
+    return DT_C;
+  }
+  /** A #RRGGBB colour at an opacity. */
+  function dtAlpha(hex, a) {
+    var h = hex.replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    return 'rgba(' + parseInt(h.slice(0, 2), 16) + ',' + parseInt(h.slice(2, 4), 16) + ',' + parseInt(h.slice(4, 6), 16) + ',' + a + ')';
+  }
+  function dtHatch(size, bg, line, width) {
+    var c = document.createElement('canvas');
+    c.width = c.height = size;
+    var g = c.getContext('2d');
+    if (bg) { g.fillStyle = bg; g.fillRect(0, 0, size, size); }
+    g.strokeStyle = line;
+    g.lineWidth = width;
+    g.beginPath();
+    g.moveTo(-1, size + 1); g.lineTo(size + 1, -1);
+    g.moveTo(-1, 1); g.lineTo(1, -1);
+    g.moveTo(size - 1, size + 1); g.lineTo(size + 1, size - 1);
+    g.stroke();
+    return dt.ctx.createPattern(c, 'repeat');
+  }
+
+  var F_UI4 = '400 Xpx Alexandria', F_UI5 = '500 Xpx Alexandria', F_UI6 = '600 Xpx Alexandria';
+  function fDisp() { return rtl ? '700 Xpx Amiri' : '400 Xpx Marcellus'; }
+  function fNum() { return t.eastern ? '400 Xpx Amiri' : '400 Xpx Marcellus'; }
+  var F_SACRED = '400 Xpx Amiri';
+  function font(f, size) { return f.replace('X', size); }
+
+  function X(x) { return rtl ? x : 1920 - x; }
+
+  function txt(g, s, x, base, size, f, color, align) {
+    if (!s) return;
+    g.font = font(f, size);
+    g.fillStyle = color;
+    g.direction = rtl ? 'rtl' : 'ltr';
+    g.textAlign = align === 'C' ? 'center' : ((align === 'R') === rtl ? 'right' : 'left');
+    g.textBaseline = 'alphabetic';
+    g.fillText(s, X(x), base);
+  }
+  function tw(g, s, size, f) { g.font = font(f, size); return g.measureText(s).width; }
+
+  /** Lines of s that fit width w. */
+  function wrap(g, s, w) {
+    var words = s.split(' '), lines = [], line = '';
+    for (var i = 0; i < words.length; i++) {
+      var tryLine = line ? line + ' ' + words[i] : words[i];
+      if (line && g.measureText(tryLine).width > w) { lines.push(line); line = words[i]; } else line = tryLine;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+  /**
+   * Wrapped text in a box whose start edge is at right (Arabic coordinates) and width w, lined up with its start
+   * edge or centred; rtlText for Arabic whatever the language (the hadith). Returns its height.
+   */
+  function para(g, s, right, top, w, size, f, color, centre, spacing, rtlText) {
+    g.font = font(f, size);
+    var lines = wrap(g, s, w), lh = size * (spacing || 1.15);
+    g.fillStyle = color;
+    g.direction = rtlText || rtl ? 'rtl' : 'ltr';
+    g.textBaseline = 'alphabetic';
+    var x = centre ? X(right - w / 2) : X(right);
+    g.textAlign = centre ? 'center' : rtl ? 'right' : 'left';
+    for (var i = 0; i < lines.length; i++) g.fillText(lines[i], x, top + lh * i + size * 0.95);
+    return lh * lines.length;
+  }
+
+  function rrPath(g, l, tp, r, b, rad) {
+    rad = Math.min(rad, (r - l) / 2, (b - tp) / 2);
+    g.beginPath();
+    g.moveTo(l + rad, tp);
+    g.arcTo(r, tp, r, b, rad);
+    g.arcTo(r, b, l, b, rad);
+    g.arcTo(l, b, l, tp, rad);
+    g.arcTo(l, tp, r, tp, rad);
+    g.closePath();
+  }
+  function mx(l, r) {
+    var lo = Math.min(l, r), hi = Math.max(l, r);
+    return rtl ? [lo, hi] : [1920 - hi, 1920 - lo];
+  }
+  function rect(g, l, tp, r, b, rad, color) {
+    var x = mx(l, r);
+    g.fillStyle = color;
+    rrPath(g, x[0], tp, x[1], b, rad);
+    g.fill();
+  }
+  function outline(g, l, tp, r, b, rad, color, width, dashed) {
+    var x = mx(l, r);
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.setLineDash(dashed ? [8, 6] : []);
+    rrPath(g, x[0], tp, x[1], b, rad);
+    g.stroke();
+    g.setLineDash([]);
+  }
+  function hatchRect(g, l, tp, r, b, rad, soft) {
+    var x = mx(l, r);
+    g.fillStyle = soft ? DT_C.hatchSoft : DT_C.hatch;
+    rrPath(g, x[0], tp, x[1], b, rad);
+    g.fill();
+  }
+  function line(g, x1, y1, x2, y2, color, width, dashed) {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.lineCap = 'round';
+    g.setLineDash(dashed ? [4, 6] : []);
+    g.beginPath();
+    g.moveTo(X(x1), y1);
+    g.lineTo(X(x2), y2);
+    g.stroke();
+    g.setLineDash([]);
+    g.lineCap = 'butt';
+  }
+  /** Shapes on a curve are drawn in the Arabic coordinates and mirrored whole for English. */
+  function mirror(g) {
+    g.save();
+    if (!rtl) { g.translate(1920, 0); g.scale(-1, 1); }
+  }
+
+  function swatch(g, kind, x, y, w, h) {
+    var l = x - w, c = DT_C;
+    if (kind === W_PRAYER) rect(g, l, y - h / 2, x, y + h / 2, 6, c.l700);
+    else if (kind === W_NEED) {
+      rect(g, l, y - h / 2, x, y + h / 2, 6, c.l800);
+      outline(g, l, y - h / 2, x, y + h / 2, 6, c.mist, 2, true);
+    } else if (kind === W_FREE) {
+      rect(g, l, y - h / 2, x, y + h / 2, 6, c.l800_60);
+      outline(g, l, y - h / 2, x, y + h / 2, 6, c.line, 2, false);
+    } else if (kind === W_STRICT) hatchRect(g, l, y - h / 2, x, y + h / 2, 6, false);
+    else {
+      hatchRect(g, l, y - h / 2, x, y + h / 2, 6, true);
+      outline(g, l, y - h / 2, x, y + h / 2, 6, dtAlpha(c.mist, 0.42), 2, false);
+    }
+  }
+
+  function curvePts(cv, a, b, r) {
+    var n = Math.max(2, Math.ceil((b - a) / Math.max(0.5, (b - a) / 240))), pts = [];
+    for (var i = 0; i <= n; i++) pts.push(cv(a + (b - a) * i / n, r));
+    return pts;
+  }
+  function strokeCurve(g, cv, a, b, r, width, color, dashed) {
+    if (b <= a) return;
+    var pts = curvePts(cv, a, b, r);
+    mirror(g);
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.setLineDash(dashed ? [8, 6] : []);
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+    g.stroke();
+    g.setLineDash([]);
+    g.restore();
+  }
+
+  /** The windows along a curve: fills, the focused one in gold, the sun's times hatched, the soft track inside. */
+  function ring(g, m, cv, R, rw, focused) {
+    var c = DT_C, ci = dtCurrentMain(m), cur = ci >= 0 ? m.main[ci] : null;
+    m.main.forEach(function (w) {
+      if (w.kind === W_STRICT) return;
+      var gp = Math.max(0.6, (w.b - w.a) * 0.004);
+      if (w === focused && !w.isStrict()) {
+        strokeCurve(g, cv, w.a - 1, w.b + 1, R, rw + 22, c.ink);
+        strokeCurve(g, cv, w.a, w.b, R, rw + 14, c.l900);
+        strokeCurve(g, cv, w.a + gp, w.b - gp, R, rw, c.gold);
+        return;
+      }
+      var col = w === cur ? c.cur : w.kind === W_FREE ? c.l800_60 : w.kind === W_NEED ? c.l800 : c.l700;
+      strokeCurve(g, cv, w.a + gp, w.b - gp, R, rw, col);
+      if (w.kind === W_NEED && w !== cur) {
+        strokeCurve(g, cv, w.a + gp, w.b - gp, R + rw / 2 - 1, 2, c.mist, true);
+        strokeCurve(g, cv, w.a + gp, w.b - gp, R - rw / 2 + 1, 2, c.mist, true);
+      }
+      if (w.kind === W_FREE) {
+        strokeCurve(g, cv, w.a + gp, w.b - gp, R + rw / 2 - 1, 2, c.line);
+        strokeCurve(g, cv, w.a + gp, w.b - gp, R - rw / 2 + 1, 2, c.line);
+      }
+      if (w.a === m.nextStart) {
+        strokeCurve(g, cv, w.a + gp, w.b - gp, R + rw / 2 - 2, 4, c.gold);
+        strokeCurve(g, cv, w.a + gp, w.b - gp, R - rw / 2 + 2, 4, c.gold);
+      }
+    });
+    m.main.forEach(function (w) {
+      if (!w.isStrict()) return;
+      if (w === focused) {
+        strokeCurve(g, cv, w.a - 2, w.b + 2, R, rw + 48, c.ink);
+        strokeCurve(g, cv, w.a - 1, w.b + 1, R, rw + 40, c.l900);
+        strokeCurve(g, cv, w.a, w.b, R, rw + 32, c.gold);
+      } else {
+        strokeCurve(g, cv, w.a, w.b, R, rw + 34, dtAlpha(c.mist, 0.94));
+        strokeCurve(g, cv, w.a, w.b, R, rw + 30, c.hatch);
+      }
+    });
+    m.wins.forEach(function (w) {
+      if (w.kind !== W_SOFT) return;
+      var r = R - rw / 2 - 22, edge = dtAlpha(c.mist, 0.5);
+      strokeCurve(g, cv, w.a, w.b, r, 18, c.hatchSoft);
+      strokeCurve(g, cv, w.a, w.b, r - 9, 2, edge);
+      strokeCurve(g, cv, w.a, w.b, r + 9, 2, edge);
+    });
+  }
+
+  /** Now, as a plaster lamp riding the ring, ringed in the ground so it shows on any fill. */
+  function nowDot(g, m, cv, R) {
+    var q = cv(m.now, R);
+    mirror(g);
+    g.fillStyle = DT_C.l900;
+    g.beginPath(); g.arc(q[0], q[1], 18, 0, Math.PI * 2); g.fill();
+    g.fillStyle = DT_C.ink;
+    g.beginPath(); g.arc(q[0], q[1], 13, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  /**
+   * A window's short name on the ring's middle, upright, when the window is long enough for it. Written straight
+   * along the ring's tangent at the window's middle (Afnon bends it along the arc; a canvas can't without breaking
+   * Arabic's joined letters, and the words are short beside the ring's radius).
+   */
+  function ringWord(g, cv, w, R, s, color, f) {
+    var need = tw(g, s, 24, f) + 36, n = 48, len = 0, prev = null;
+    for (var i = 0; i <= n; i++) {
+      var q = cv(w.a + (w.b - w.a) * i / n, R), p = [X(q[0]), q[1]];
+      if (prev) len += Math.sqrt((p[0] - prev[0]) * (p[0] - prev[0]) + (p[1] - prev[1]) * (p[1] - prev[1]));
+      prev = p;
+    }
+    if (len < need) return;
+    var mid = (w.a + w.b) / 2, d = (w.b - w.a) / 200;
+    var p1 = cv(mid - d, R), p2 = cv(mid + d, R), pm = cv(mid, R);
+    var x1 = X(p1[0]), x2 = X(p2[0]), ang = Math.atan2(p2[1] - p1[1], x2 - x1);
+    if (x2 < x1) ang += Math.PI;
+    g.save();
+    g.translate(X(pm[0]), pm[1]);
+    g.rotate(ang);
+    g.font = font(f, 24);
+    g.fillStyle = color;
+    g.direction = rtl ? 'rtl' : 'ltr';
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.fillText(s, 0, 8);
+    g.restore();
+  }
+
+  /** The forbidden time now or next, as one line with its swatch at its start. */
+  function restrictionLine(g, m, cx, base, align) {
+    var r = dtRestriction(m), s = r[1];
+    var w = 40 + 14 + tw(g, s, 26, F_UI4), start = align === 'C' ? cx + w / 2 : cx;
+    swatch(g, r[0], start, base - 9, 40, 24);
+    txt(g, s, start - 54, base, 26, F_UI4, DT_C.ink, 'R');
+  }
+
+  function quote(id) { var q = t.day('q.' + id); return q.indexOf('q.') === 0 ? null : q; }
+  function source(id) { var q = t.day('src.' + id); return q.indexOf('src.') === 0 ? null : q; }
+
+  /** A window's hadith in the sacred style (Amiri, gold), word for word, and its source under it; returns its bottom. */
+  function evidence(g, id, right, top, w, size, centre) {
+    var q = quote(id), src = source(id);
+    if (!q) return top;
+    var h = para(g, q, right, top, w, size, F_SACRED, DT_C.gold, centre, 1.3, true);
+    var bottom = top + h;
+    if (src) txt(g, src, centre ? right - w / 2 : right, bottom + 30, 22, F_UI4, DT_C.mist, centre ? 'C' : 'R');
+    return bottom + 40;
+  }
+  function withSource(why, id) { var s = source(id); return s ? why + t.sep() + s : why; }
+
+  // ---- label placement
+
+  function box(l, tp, r, b) { return { l: l, t: tp, r: r, b: b }; }
+  function hits(a, b) { return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b; }
+  function free(placed, r) { for (var i = 0; i < placed.length; i++) if (hits(placed[i], r)) return false; return true; }
+  /** The title and dates (at the start side in both languages), in Arabic coordinates, padded. */
+  function headBox() { return box(1824 - dt.headW - 24, 0, 1920, 56 + dt.headH + 16); }
+  function fits(placed, r) { return r.l >= 48 && r.r <= 1872 && r.t >= 40 && !hits(r, headBox()) && free(placed, r); }
+  /** No corner or edge of the box comes nearer the centre than r. */
+  function clearOfRing(b, cx, cy, r) {
+    var nx = Math.max(b.l, Math.min(cx, b.r)), ny = Math.max(b.t, Math.min(cy, b.b));
+    return Math.sqrt((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy)) >= r;
+  }
+
+  function dtDraw() {
+    if (!dt.ctx || !dt.m) return;
+    var g = dt.ctx;
+    dtColours();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, 1920, 1080);
+    var placed = [];
+    if (dt.look === DT_BAND) drawBand(g, dt.m, placed);
+    else if (dt.look === DT_HALF) drawHalf(g, dt.m, placed);
+    else drawTurn(g, dt.m, placed);
+  }
+
+  function byId(m, id) { for (var i = 0; i < m.wins.length; i++) if (m.wins[i].id === id) return m.wins[i]; return m.wins[0]; }
+
+  // ---- the day band
+
+  function drawBand(g, m, placed) {
+    var c = DT_C, L = 96, Wd = 1728, Y = 340, H = 112, span = m.fajrNext - m.fajr;
+    function x(tt) { return L + Wd - (tt - m.fajr) / span * Wd; }
+    var f = dt.focus >= 0 ? m.main[dt.focus] : null, ci = dtCurrentMain(m), cur = ci >= 0 ? m.main[ci] : null;
+    m.main.forEach(function (w) {
+      if (w.kind === W_STRICT) return;
+      var x1 = x(w.b), x2 = x(w.a), foc = w === f && !w.isStrict();
+      var col = foc ? c.gold : w === cur ? c.cur : w.kind === W_FREE ? c.l800_60 : w.kind === W_NEED ? c.l800 : c.l700;
+      rect(g, x1 + 1.5, Y, x2 - 1.5, Y + H, 8, col);
+      if (w.kind === W_NEED && !foc && w !== cur) outline(g, x1 + 2.5, Y + 1, x2 - 2.5, Y + H - 1, 8, c.mist, 2, true);
+      if (w.kind === W_FREE && !foc && w !== cur) outline(g, x1 + 2.5, Y + 1, x2 - 2.5, Y + H - 1, 8, c.line, 2, false);
+      if (w.a === m.nextStart && !foc) outline(g, x1 + 3, Y + 1.5, x2 - 3, Y + H - 1.5, 7, c.gold, 3, false);
+      if (foc) outline(g, x1 - 8.5, Y - 10, x2 + 8.5, Y + H + 10, 14, c.ink, 4, false);
+    });
+    m.main.forEach(function (w) {
+      if (!w.isStrict()) return;
+      var x1 = x(w.b), x2 = Math.max(x(w.a), x1 + 12);
+      if (w === f) {
+        rect(g, x1, Y - 14, x2, Y + H + 14, 4, c.gold);
+        outline(g, x1 - 8, Y - 22, x2 + 8, Y + H + 22, 8, c.ink, 4, false);
+      } else {
+        hatchRect(g, x1, Y - 14, x2, Y + H + 14, 4, false);
+        outline(g, x1, Y - 14, x2, Y + H + 14, 4, dtAlpha(c.mist, 0.9), 2, false);
+      }
+    });
+    m.wins.forEach(function (w) {
+      if (w.kind !== W_SOFT) return;
+      var x1 = x(w.b), x2 = x(w.a);
+      hatchRect(g, x1 + 1.5, Y + H + 18, x2 - 1.5, Y + H + 40, 4, true);
+      outline(g, x1 + 1.5, Y + H + 18, x2 - 1.5, Y + H + 40, 4, dtAlpha(c.mist, 0.42), 2, false);
+    });
+    // Labels in rows above the band, each tied to its start by a tick; prayers first, the night's marks after.
+    var n = m.names;
+    var marks = [
+      [n[0], m.fajr, 0, 0], [n[1], m.sunrise, 1, 0], [n[2], m.dhuhr, 0, 0], [n[3], m.asr, 1, 0],
+      [n[4], m.maghrib, 0, 0], [n[5], m.isha, 1, 0], [n[0], m.fajrNext, 0, 2],
+      [t.day('half'), m.half, 0, 1], [t.day('lastThird'), m.lastThird, 1, 1]
+    ].filter(function (k) { return !(m.brief && k[3] === 1 && k[1] <= m.isha); });
+    var rowTop = [212, 268, 156, Y + H + 52], ticks = [];
+    var nx = x(m.now), showNow = m.now >= m.fajr && m.now <= m.fajrNext;
+    var nowS = t.day('nowAt', dtTm(m, m.now)), nowW = tw(g, nowS, 22, F_UI5) + 36;
+    var pc = Math.max(96 + nowW / 2, Math.min(1824 - nowW / 2, nx));
+    if (showNow) {
+      placed.push(box(pc - nowW / 2 - 8, 492, pc + nowW / 2 + 8, 552));
+      ticks.push(box(nx - 5, Y + H, nx + 5, 500));
+    }
+    var calls = [['sunrise', 'c.sunrise'], ['zenith', 'c.zenith'], ['yellow', 'c.yellow']];
+    calls.forEach(function (cl) {
+      var w = byId(m, cl[0]), cx = (x(w.a) + x(w.b)) / 2;
+      var cw = Math.max(tw(g, t.day(cl[1]), 26, F_UI5), tw(g, dtRange(m, w.a, w.b), 22, F_UI4));
+      var end = cl[0] === 'sunrise' && cx > 1700;
+      placed.push(end ? box(1824 - cw - 12, 586, 1836, 660) : box(cx - cw / 2 - 12, 586, cx + cw / 2 + 12, 660));
+      ticks.push(box(cx - 5, Y + H + 14, cx + 5, 580));
+    });
+    var D = fDisp();
+    marks.forEach(function (mk) {
+      var nm = mk[0], tt = mk[1], row = mk[2], cls = mk[3], px = x(tt), night = cls === 1, next = tt === m.nextStart;
+      var time = dtTm(m, tt);
+      var nw = night ? tw(g, nm, 24, F_UI4) : tw(g, nm, 36, D), tot = nw + 12 + tw(g, time, 24, F_UI4);
+      var rows = night ? [row, 1 - row, 3, 2] : [row, 1 - row, 2];
+      var sides = cls === 2 ? [true, false] : [false, true];
+      var top = rowTop[row], right = cls === 2 ? px + tot : px, bandTop = night ? Y + H : Y;
+      var bx = null, tick = null, below = false, i, j, q, clear;
+      search:
+      for (i = 0; i < sides.length; i++) for (j = 0; j < rows.length; j++) {
+        var r = rows[j], tp = rowTop[r], rt = sides[i] ? px + tot : px;
+        var b = box(rt - tot - 14, tp, rt + 14, tp + 46);
+        var k = r === 3 ? box(px - 5, Y + H, px + 5, tp) : box(px - 5, tp + 46, px + 5, bandTop);
+        clear = fits(placed, b);
+        for (q = 0; q < ticks.length; q++) if (hits(ticks[q], b)) clear = false;
+        for (q = 0; q < placed.length; q++) if (hits(placed[q], k)) clear = false;
+        if (clear) { top = tp; right = rt; bx = b; tick = k; below = r === 3; break search; }
+      }
+      // Last resort below the band: step past whatever holds the place, joined to the tick by an elbow.
+      var elbow = -1;
+      if (!bx && night) {
+        var tp3 = rowTop[3], tries = [], blocks = placed.concat(ticks), best = 1e9;
+        blocks.forEach(function (o) { if (o.t < tp3 + 46 && o.b > tp3) { tries.push(o.l - 18); tries.push(o.r + 18 + tot); } });
+        tries.forEach(function (rt) {
+          var b = box(rt - tot - 14, tp3, rt + 14, tp3 + 46), ok = fits(placed, b), cx;
+          for (var z = 0; z < ticks.length; z++) if (hits(ticks[z], b)) ok = false;
+          cx = (b.l + b.r) / 2;
+          if (ok && Math.abs(cx - px) < best) {
+            best = Math.abs(cx - px);
+            top = tp3; right = rt; bx = b; tick = box(cx - 5, Y + H, cx + 5, tp3); below = true;
+            elbow = rt > px ? b.l + 10 : b.r - 10;
+          }
+        });
+      }
+      if (!bx) {
+        bx = box(right - tot - 14, top, right + 14, top + 46);
+        tick = box(px - 5, top + 46, px + 5, bandTop);
+      }
+      placed.push(bx);
+      ticks.push(tick);
+      var col = next ? c.gold : night ? c.mist : c.ink;
+      if (night) txt(g, nm, right, top + 30, 24, F_UI4, col, 'R');
+      else txt(g, nm, right, top + 36, 36, D, col, 'R');
+      txt(g, time, right - nw - 12, top + 34, 24, F_UI4, next ? c.gold : c.mist, 'R');
+      var lc = next ? c.gold : night ? dtAlpha(c.mist, 0.6) : c.line;
+      if (elbow >= 0) {
+        line(g, px, Y + H, px, Y + H + 9, lc, 2, true);
+        line(g, px, Y + H + 9, elbow, Y + H + 9, lc, 2, true);
+        line(g, elbow, Y + H + 9, elbow, top + 4, lc, 2, true);
+      } else if (below) line(g, px, Y + H, px, top + 4, lc, 2, true);
+      else line(g, px, top + 46, px, bandTop, lc, 3, night);
+    });
+    // Now: a line across the band; the window names drawn over it keep a clear ground of their own
+    if (showNow) line(g, nx, Y - 22, nx, 500, c.ink, 4, false);
+    m.main.forEach(function (w) {
+      if (w.kind === W_STRICT) return;
+      var s = t.day('s.' + w.id), x1 = x(w.b), x2 = x(w.a);
+      if (s.indexOf('s.') === 0 || tw(g, s, 24, F_UI4) + 24 >= x2 - x1) return;
+      var foc = w === f && !w.isStrict(), bold = foc || w === cur, cx = (x1 + x2) / 2, sw = tw(g, s, 24, bold ? F_UI6 : F_UI4);
+      if (showNow && Math.abs(nx - cx) < sw / 2 + 12) {
+        var ground = foc ? c.gold : w === cur ? c.cur : w.kind === W_NEED ? c.l800 : c.l700;
+        if (w.kind === W_FREE && !foc && w !== cur) {
+          rect(g, cx - sw / 2 - 10, Y + H / 2 - 20, cx + sw / 2 + 10, Y + H / 2 + 20, 8, c.l950);
+          ground = c.l800_60;
+        }
+        rect(g, cx - sw / 2 - 10, Y + H / 2 - 20, cx + sw / 2 + 10, Y + H / 2 + 20, 8, ground);
+      }
+      var ink = foc ? c.l900 : w === cur ? c.curText : w.kind === W_NEED ? c.mist : c.ink;
+      txt(g, s, cx, Y + H / 2 + 9, 24, bold ? F_UI6 : F_UI4, ink, 'C');
+    });
+    // Callouts for the three short windows
+    calls.forEach(function (cl) {
+      var w = byId(m, cl[0]), cx = (x(w.a) + x(w.b)) / 2, end = cl[0] === 'sunrise' && cx > 1700;
+      line(g, cx, Y + H + 14, cx, 580, dtAlpha(c.mist, 0.7), 2, false);
+      txt(g, t.day(cl[1]), end ? 1824 : cx, 616, 26, F_UI5, c.ink, end ? 'R' : 'C');
+      txt(g, dtRange(m, w.a, w.b), end ? 1824 : cx, 650, 22, F_UI4, c.mist, end ? 'R' : 'C');
+    });
+    if (showNow) {
+      rect(g, pc - nowW / 2, 500, pc + nowW / 2, 544, 22, c.ink);
+      txt(g, nowS, pc, 530, 22, F_UI5, c.l900, 'C');
+    }
+    // The window now (or the one picked) and, at the panel's end, the forbidden time now or next.
+    var p = f || cur || m.main[0];
+    rect(g, 96, 712, 1824, 944, 24, c.l800);
+    txt(g, t.day(p.id), 1776, 792, 52, D, f && f !== cur ? c.gold : c.ink, 'R');
+    var rg = dtRange(m, p.a, p.b);
+    txt(g, rg, 1776, 846, 30, F_UI4, c.ink, 'R');
+    if (p === cur) txt(g, t.day('left', dtDur(m.now, p.b)), 1776 - tw(g, rg, 30, F_UI4) - 24, 846, 26, F_UI4, c.mist, 'R');
+    txt(g, t.day(p.id + '.why'), 1776, 894, 26, F_UI4, c.mist, 'R');
+    if (f) evidence(g, p.id, 900, 742, 780, 28, false);
+    else restrictionLine(g, m, 900, 846, 'R');
+  }
+
+  // ---- the day as a half circle
+
+  function drawHalf(g, m, placed) {
+    var c = DT_C, CX = 960, BASE = 862, R = 520, RW = 64, span = m.fajrNext - m.fajr, D = fDisp();
+    function cv(tt, r) {
+      var ph = (tt - m.fajr) / span * Math.PI;
+      return [CX + r * Math.cos(ph), BASE - r * Math.sin(ph)];
+    }
+    var f = dt.focus >= 0 ? m.main[dt.focus] : null, ci = dtCurrentMain(m), cur = ci >= 0 ? m.main[ci] : null;
+    line(g, CX - R - 70, BASE + 4, CX + R + 70, BASE + 4, c.line, 2, false);
+    ring(g, m, cv, R, RW, f);
+    // The windows that need a word say it on the ring itself, so no legend is needed.
+    m.main.forEach(function (w) {
+      if (w.kind !== W_NEED && w.kind !== W_FREE) return;
+      var ink = w === f ? c.l900 : w === cur ? c.curText : w.kind === W_NEED ? c.mist : c.ink;
+      // The now dot keeps its place: the word takes the longer stretch of its window on either side of it.
+      var at = w;
+      if (w.has(m.now)) {
+        var pad = 30 * span / (Math.PI * R);
+        at = m.now - w.a > w.b - m.now ? new Win(w.id, w.a, m.now - pad, w.kind) : new Win(w.id, m.now + pad, w.b, w.kind);
+      }
+      ringWord(g, cv, at, R, t.day('s.' + w.id), ink, w === f || w === cur ? F_UI6 : F_UI4);
+    });
+    nowDot(g, m, cv, R);
+    // Each time gets a tick outside the ring and its label beside it; a label in the way slides along the arc
+    // (then a step further out) to the nearest free place, with a leader to its tick.
+    var n = m.names;
+    var marks = [
+      [n[0], m.fajr, false], [n[1], m.sunrise, false], [n[2], m.dhuhr, false], [n[3], m.asr, false],
+      [n[4], m.maghrib, false], [n[5], m.isha, false], [n[0], m.fajrNext, false],
+      [t.day('half'), m.half, true], [t.day('lastThird'), m.lastThird, true]
+    ].filter(function (k) { return !(m.brief && k[2] && k[1] <= m.isha); });
+    var edge = R + RW / 2, base = edge + 36, perDeg = span / 180;
+    var shifts = [0, 3, -3, 6, -6, 9, -9, 12, -12, 16, -16, 20, -20, 25, -25];
+    function labelBox(x0, top, anchor, name, time, night) {
+      var w = Math.max(night ? tw(g, name, 26, F_UI4) : tw(g, name, 38, D), tw(g, time, 26, F_UI4));
+      var l = anchor === 'C' ? x0 - w / 2 : anchor === 'S' ? x0 : x0 - w;
+      return box(l - 22, top, l + w + 22, top + 78);
+    }
+    marks.forEach(function (mk) {
+      var nm = mk[0], tt = mk[1], night = mk[2], next = tt === m.nextStart, col = next ? c.gold : c.ink, time = dtTm(m, tt);
+      var t1 = cv(tt, edge + 18), t2 = cv(tt, edge + 30);
+      // The two Fajrs sit at the ring's ends, which mark them already.
+      if (tt !== m.fajr && tt !== m.fajrNext) line(g, t1[0], t1[1], t2[0], t2[1], next ? c.gold : c.mist, 4, false);
+      var bx = null, first = null, lx = 0, ly = 0, lift = 0, anchor = 'C';
+      search:
+      for (var k = 0; k < 3; k++) for (var i = 0; i < shifts.length; i++) {
+        var ta = Math.max(m.fajr, Math.min(m.fajrNext, tt + shifts[i] * perDeg));
+        var ph = (ta - m.fajr) / span * Math.PI, co = Math.cos(ph);
+        var an = Math.abs(co) < 0.2 ? 'C' : co > 0 ? 'S' : 'E';
+        var p = cv(ta, base + k * 40), y = Math.min(p[1] - Math.sin(ph) * 62, BASE - 30) - 40;
+        var b = labelBox(p[0], y, an, nm, time, night);
+        if (!first) { first = b; lx = p[0]; ly = y; anchor = an; }
+        if (fits(placed, b) && clearOfRing(b, CX, BASE, edge + 10)) {
+          bx = b; lx = p[0]; ly = y; anchor = an;
+          lift = shifts[i] === 0 && k === 0 ? 0 : 1;
+          break search;
+        }
+      }
+      if (!bx) bx = first;
+      placed.push(bx);
+      if (lift) {
+        var ex = Math.max(bx.l + 18, Math.min(bx.r - 18, t2[0])), ey = Math.max(bx.t + 6, Math.min(bx.b - 6, t2[1]));
+        var dx = ex - t2[0], dy = ey - t2[1], len = Math.sqrt(dx * dx + dy * dy);
+        if (len > 12) {
+          var k2 = (len - 8) / len;
+          line(g, t2[0], t2[1], t2[0] + dx * k2, t2[1] + dy * k2, next ? c.gold : dtAlpha(c.mist, 0.7), 3, false);
+        }
+      }
+      // A name above its time; 'S' grows toward the end side from x, 'E' toward the start, 'C' centred.
+      var al = anchor === 'C' ? 'C' : anchor === 'S' ? 'L' : 'R';
+      if (night) txt(g, nm, lx, ly + 26, 26, F_UI4, c.mist, al);
+      else txt(g, nm, lx, ly + 38, 38, D, col, al);
+      txt(g, time, lx, ly + 72, 26, F_UI4, col === c.gold ? col : c.mist, al);
+    });
+    // The middle says one thing big: at rest, the window now and how long it has left; with a window picked,
+    // that window and why. Under it, one line for the forbidden time now or next.
+    if (!f) {
+      var w = cur || m.main[0];
+      txt(g, t.day('nowAt', dtTm(m, m.now)), CX, 470, 26, F_UI4, c.mist, 'C');
+      txt(g, t.day(w.id), CX, 548, 56, D, c.ink, 'C');
+      txt(g, dtDur(m.now, w.b), CX, 676, 120, fNum(), c.ink, 'C');
+      txt(g, t.day('leftUntil', dtTm(m, w.b)), CX, 726, 28, F_UI4, c.mist, 'C');
+      restrictionLine(g, m, CX, 806, 'C');
+    } else {
+      txt(g, dtRange(m, f.a, f.b), CX, 470, 26, F_UI4, c.mist, 'C');
+      txt(g, t.day(f.id), CX, 548, 56, D, c.gold, 'C');
+      var h = para(g, t.day(f.id + '.why'), CX + 380, 572, 760, 26, F_UI4, c.mist, true);
+      evidence(g, f.id, CX + 380, 572 + h + 22, 760, 30, true);
+    }
+  }
+
+  // ---- one prayer at a time
+
+  function segName(w) {
+    if (w.id === 'asr' || w.id === 'isha') return t.day('chosen');
+    if (w.id === 'ishaNeed') return t.day('need');
+    if (w.id === 'yellow') return t.day('needForbidden');
+    return t.day(w.id);
+  }
+
+  function drawTurn(g, m, placed) {
+    var tr = dt.tr, e = tr ? Date.now() - tr.start : TURN_END;
+    if (tr && tr.page !== dt.page) { tr = null; e = TURN_END; }
+    // The page going out: whole and still, fading under the new ring.
+    if (tr && e < TURN_OUT && tr.from >= 0 && tr.from < m.pages.length && tr.from !== dt.page) {
+      turnPage(g, m, [], tr.from, { alpha: 1 - e / TURN_OUT, words: Math.max(0, 1 - e / TURN_WORDS_OUT), sweep: 1, dir: 1,
+        text: 1, lift: 0, rowsAt: 1e9 });
+    }
+    var text = tr ? easeOut((e - TURN_TEXT_FROM) / TURN_TEXT) : 1;
+    turnPage(g, m, placed, dt.page, {
+      alpha: 1, words: tr ? easeOut((e - TURN_WORDS_OUT + 10) / TURN_TEXT) : 1, sweep: tr ? easeOut(e / TURN_SWEEP) : 1, dir: tr ? tr.dir : 1, text: text, lift: (1 - text) * 14,
+      rowsAt: tr ? e - TURN_TEXT_FROM : 1e9
+    });
+    drawTabs(g, m);
+  }
+
+  /**
+   * One page of the one prayer at a time look. o.sweep (0..1) is how much of the ring is drawn, from the page's start
+   * (o.dir 1) or its end (-1); o.words fades every word (the page going out loses its words first, and the new
+   * page's words wait until they are gone); o.text fades the middle and the table in and o.lift lowers them; o.rowsAt is the ms since the words
+   * began, which brings the table's rows in one after another; o.alpha fades the whole page (the page going out).
+   */
+  function turnPage(g, m, placed, pageIndex, o) {
+    var c = DT_C, p = m.pages[pageIndex], CX = 960, BASE = 600, R = 372, RW = 72, D = fDisp();
+    function cv(tt, r) {
+      var ph = (tt - p.a) / (p.b - p.a) * Math.PI;
+      return [CX + r * Math.cos(ph), BASE - r * Math.sin(ph)];
+    }
+    /** How far along the sweep a time is (0 where it starts, 1 where it ends). */
+    function along(tt) { var f = (tt - p.a) / (p.b - p.a); return o.dir < 0 ? 1 - f : f; }
+    /** A word tied to a place on the ring shows once the sweep has reached it. */
+    function reached(tt) { return o.text >= 1 ? 1 : Math.max(0, Math.min(1, (o.sweep - along(tt)) * 6)); }
+    var inNow = pageIndex === m.nowPage;
+    g.save();
+    g.globalAlpha = o.alpha;
+    line(g, CX - R - 90, BASE + 4, CX + R + 90, BASE + 4, c.line, 2, false);
+
+    // ---- the ring, revealed by a wedge from the centre that opens along time
+    g.save();
+    if (o.sweep < 1) {
+      var f0 = o.dir < 0 ? 1 - o.sweep : 0, f1 = o.dir < 0 ? 1 : o.sweep, n = 48;
+      g.beginPath();
+      g.moveTo(X(CX), BASE + 6);
+      for (var s = 0; s <= n; s++) {
+        var ph = Math.PI * (f0 + (f1 - f0) * s / n);
+        g.lineTo(X(CX + 760 * Math.cos(ph)), BASE + 6 - 760 * Math.sin(ph));
+      }
+      g.closePath();
+      g.clip();
+    }
+    var gap = (p.b - p.a) / 240;
+    p.segs.forEach(function (w) {
+      var a = Math.max(w.a, p.a), b = Math.min(w.b, p.b), cur = inNow && w.has(m.now);
+      if (w.isStrict()) {
+        strokeCurve(g, cv, a, b, R, RW, dtAlpha(c.mist, 0.94));
+        strokeCurve(g, cv, a, b, R, RW - 4, c.hatch);
+        if (w.kind === W_NEED) strokeCurve(g, cv, a + gap, b - gap, R + RW / 2 + 8, 3, c.mist, true);
+        return;
+      }
+      var col = cur ? c.cur : w.kind === W_FREE ? c.l800_60 : w.kind === W_NEED ? c.l800 : c.l700;
+      strokeCurve(g, cv, a + gap, b - gap, R, RW, col);
+      if (w.kind === W_NEED && !cur) {
+        strokeCurve(g, cv, a + gap, b - gap, R + RW / 2 - 1, 2, c.mist, true);
+        strokeCurve(g, cv, a + gap, b - gap, R - RW / 2 + 1, 2, c.mist, true);
+      }
+      if (w.kind === W_FREE) {
+        strokeCurve(g, cv, a + gap, b - gap, R + RW / 2 - 1, 2, c.line);
+        strokeCurve(g, cv, a + gap, b - gap, R - RW / 2 + 1, 2, c.line);
+      }
+    });
+    if (p.soft) {
+      var r0 = R - RW / 2 - 24, edgeC = dtAlpha(c.mist, 0.5);
+      strokeCurve(g, cv, p.soft.a, p.soft.b, r0, 20, c.hatchSoft);
+      strokeCurve(g, cv, p.soft.a, p.soft.b, r0 - 10, 2, edgeC);
+      strokeCurve(g, cv, p.soft.a, p.soft.b, r0 + 10, 2, edgeC);
+    }
+    var edge = R + RW / 2;
+    p.marks.forEach(function (tt) {
+      var q1 = cv(tt, R - RW / 2), q2 = cv(tt, edge + 18);
+      line(g, q1[0], q1[1], q2[0], q2[1], c.ink, 3, false);
+    });
+    if (inNow) nowDot(g, m, cv, R);
+    g.restore();
+
+    // ---- the words: upright always; the marks' names come with their ticks, the rest fades in with a rise
+    // Each mark's label sits outside the ring, sliding along the arc when something is in the way.
+    var perDeg = (p.b - p.a) / 180, shifts = [0, 4, -4, 8, -8, 12, -12, 18, -18, 24, -24, 32, -32];
+    p.marks.forEach(function (tt, i) {
+      var q2 = cv(tt, edge + 18);
+      var mn = p.markNames[i], mt = dtTm(m, tt), w = Math.max(tw(g, mn, 28, F_UI5), tw(g, mt, 26, F_UI4));
+      var bx = null, first = null, lx = 0, ly = 0, al = 'C', moved = false;
+      search:
+      for (var k = 0; k < 3; k++) for (var j = 0; j < shifts.length; j++) {
+        var ta = Math.max(p.a, Math.min(p.b, tt + shifts[j] * perDeg));
+        var ph = (ta - p.a) / (p.b - p.a) * Math.PI, co = Math.cos(ph);
+        var a2 = Math.abs(co) < 0.25 ? 'C' : co > 0 ? 'L' : 'R';
+        var ql = cv(ta, edge + 40 + k * 36), top = ql[1] - 36 - Math.sin(ph) * 24;
+        var l = a2 === 'C' ? ql[0] - w / 2 : a2 === 'L' ? ql[0] : ql[0] - w;
+        var bb = box(l - 16, top, l + w + 16, top + 70);
+        if (!first) { first = bb; lx = ql[0]; ly = top; al = a2; }
+        if (fits(placed, bb) && clearOfRing(bb, CX, BASE, edge + 8)) {
+          bx = bb; lx = ql[0]; ly = top; al = a2; moved = shifts[j] !== 0 || k !== 0;
+          break search;
+        }
+      }
+      if (!bx) bx = first;
+      placed.push(bx);
+      g.globalAlpha = o.alpha * o.words * reached(tt);
+      if (moved) {
+        var ex = Math.max(bx.l + 18, Math.min(bx.r - 18, q2[0])), ey = Math.max(bx.t + 6, Math.min(bx.b - 6, q2[1]));
+        var dx = ex - q2[0], dy = ey - q2[1], len = Math.sqrt(dx * dx + dy * dy);
+        if (len > 12) {
+          var k2 = (len - 8) / len;
+          line(g, q2[0], q2[1], q2[0] + dx * k2, q2[1] + dy * k2, dtAlpha(c.mist, 0.7), 3, false);
+        }
+      }
+      txt(g, mn, lx, ly + 28, 28, F_UI5, c.ink, al);
+      txt(g, mt, lx, ly + 60, 26, F_UI4, c.mist, al);
+    });
+    // The page's two ends, under the baseline: each comes when the sweep gets there.
+    g.globalAlpha = o.alpha * o.words * reached(p.a);
+    txt(g, pageIndex === 1 ? m.names[1] : p.name, CX + R, BASE + 50, 34, D, c.ink, 'C');
+    txt(g, dtTm(m, p.a), CX + R, BASE + 82, 26, F_UI4, c.mist, 'C');
+    g.globalAlpha = o.alpha * o.words * reached(p.b);
+    txt(g, p.endName, CX - R, BASE + 50, 34, D, c.mist, 'C');
+    txt(g, dtTm(m, p.b), CX - R, BASE + 82, 26, F_UI4, c.mist, 'C');
+
+    // The middle
+    g.globalAlpha = o.alpha * o.words * o.text;
+    g.save();
+    g.translate(0, o.lift);
+    var next = pageIndex === m.nowPage + 1, room = 2 * (R - RW / 2) - 96, size;
+    if (inNow) {
+      // The prayer now: its name, then the time its window has left, big, inside the arc.
+      var cw = p.segs[0];
+      p.segs.forEach(function (w) { if (w.has(m.now)) cw = w; });
+      size = Math.min(76, 76 * room / tw(g, p.name, 76, D));
+      txt(g, p.name, CX, 414, size, D, c.ink, 'C');
+      txt(g, dtDur(m.now, cw.b), CX, 526, 88, fNum(), c.ink, 'C');
+      txt(g, t.day('nowAt', dtTm(m, m.now)) + t.sep() + t.day('leftUntil', dtTm(m, cw.b)), CX, 570, 26, F_UI4, c.mist, 'C');
+    } else {
+      size = Math.min(96, 96 * room / tw(g, p.name, 96, D));
+      txt(g, p.name, CX, 470, size, D, next ? c.gold : c.ink, 'C');
+      txt(g, dtRange(m, p.a, p.b), CX, 522, 32, F_UI4, c.ink, 'C');
+      txt(g, pageIndex < m.nowPage ? t.day('passed') : t.in(dtDur(m.now, p.a)), CX, 560, 26, F_UI4, c.mist, 'C');
+    }
+    g.restore();
+
+    // The period's windows, one row after another
+    var rows = p.segs.map(function (w) {
+      return [w.isStrict() ? W_STRICT : w.kind, segName(w), withSource(t.day(w.id + '.why'), w.id),
+        dtRange(m, Math.max(w.a, p.a), Math.min(w.b, p.b)), inNow && w.has(m.now), w.id];
+    });
+    if (p.soft) rows.push([W_SOFT, t.day(p.soft.id), withSource(t.day(p.soft.id + '.why'), p.soft.id), dtRange(m, p.soft.a, p.soft.b), false, p.soft.id]);
+    if (p.extra) rows.push([W_FREE, p.extra[0], withSource(p.extra[1], 'lastThird'), p.extra[2], false, 'lastThird']);
+    function rowIn(i) {
+      var v = easeOut((o.rowsAt - TURN_ROW_STEP * i) / TURN_TEXT);
+      g.globalAlpha = o.alpha * o.words * v;
+      g.setTransform(1, 0, 0, 1, 0, (1 - v) * 10);
+    }
+    var yy = 716;
+    if (rows.length === 1) {
+      // One window only: the arc already shows it and its times, so say why and give the hadith itself.
+      rowIn(0);
+      txt(g, t.day(p.segs[0].id + '.why'), CX, 744, 28, F_UI4, c.ink, 'C');
+      rowIn(1);
+      evidence(g, rows[0][5], CX + 420, 770, 840, 30, true);
+      rows = [];
+    }
+    rows.forEach(function (r, i) {
+      rowIn(i);
+      swatch(g, r[0], 1660, yy + 31, 44, 26);
+      txt(g, r[1], 1600, yy + 41, 28, F_UI5, c.ink, 'R');
+      // The reason keeps clear of the times: smaller (to the 20px floor), then on two lines.
+      var why = r[2], whyRoom = 1200 - 260 - tw(g, r[3], 26, F_UI4) - 40, sz = 24;
+      while (sz > 20 && tw(g, why, sz, F_UI4) > whyRoom) sz -= 1;
+      if (tw(g, why, sz, F_UI4) <= whyRoom) txt(g, why, 1200, yy + 40, sz, F_UI4, c.mist, 'R');
+      else para(g, why, 1200, yy + 6, whyRoom, 20, F_UI4, c.mist);
+      txt(g, r[3], 260, yy + 40, 26, F_UI4, r[4] ? c.ink : c.mist, 'L');
+      line(g, 260, yy + 62, 1660, yy + 62, dtAlpha(c.ink, 0.08), 2, false);
+      yy += 62;
+    });
+    g.restore();
+  }
+
+  /** Tabs, one per prayer: the shown one in gold (it holds the remote), a dot on the current one. */
+  function drawTabs(g, m) {
+    var c = DT_C;
+    var total = 0, ws = [];
+    m.pages.forEach(function (pg, i) {
+      ws[i] = 48 + tw(g, pg.tab, 24, F_UI4) + (i === m.nowPage ? 20 : 0);
+      total += ws[i] + (i > 0 ? 12 : 0);
+    });
+    var right = 960 + total / 2;
+    m.pages.forEach(function (pg, i) {
+      var l = right - ws[i], sel = i === dt.page, tx = right - 24;
+      if (sel) {
+        rect(g, l, 916, right, 968, 26, c.gold);
+        outline(g, l - 7, 909, right + 7, 975, 33, c.ink, 4, false);
+      }
+      if (i === m.nowPage) {
+        g.fillStyle = sel ? c.l900 : c.ink;
+        g.beginPath(); g.arc(X(tx - 5), 942, 5, 0, Math.PI * 2); g.fill();
+        tx -= 20;
+      }
+      txt(g, pg.tab, tx, 950, 24, sel ? F_UI5 : F_UI4, sel ? c.l900 : c.mist, 'R');
+      right = l - 12;
+    });
+  }
+
   // ---------------------------------------------------------------- Settings (SettingsActivity)
 
-  var PRAYER_S = 0, ADJUST_S = 1, REMIND_S = 2, RADIO_S = 3, DISPLAY_S = 4, NEWS_S = 5, SECTIONS = 6;
+  var PRAYER_S = 0, ADJUST_S = 1, REMIND_S = 2, RADIO_S = 3, DISPLAY_S = 4;
+  // The GitHub package has one more section, before What's new.
+  var DEV_S = DEV ? 5 : -1, NEWS_S = DEV ? 6 : 5, SECTIONS = NEWS_S + 1;
   var VALUE = 0, SEG = 1, STEP = 2, TOGGLE = 3;
   var set = screens.settings = {
     section: PRAYER_S, onNav: true, rowIndex: 0,
@@ -1304,14 +2633,15 @@
       if (set.onNav) focusNav(); else if (set.section === NEWS_S) focusNews(); else focusRow(set.rowIndex);
       refreshSettings();
     },
-    hide: function () { stopPreview(); set.editing = null; }
+    hide: function () { stopPreview(); set.editing = null; closeSize(); }
   };
 
   function openSettings() { set.onNav = true; show('settings'); }
 
   function sectionName(i) {
-    return [t.sectionPrayer(), t.sectionAdjust(), t.sectionReminders(), t.sectionRadio(), t.sectionDisplay(),
-      t.sectionNews()][i];
+    if (i === DEV_S) return DEV.section(t.ar);
+    if (i === NEWS_S) return t.sectionNews();
+    return [t.sectionPrayer(), t.sectionAdjust(), t.sectionReminders(), t.sectionRadio(), t.sectionDisplay()][i];
   }
 
   function digitsOf(a) { return a.map(function (s) { return t.d(s); }); }
@@ -1321,12 +2651,13 @@
   function rowsFor(s) {
     var REMIND = [5, 10, 15, 20, 30, 0], CLOSE = [0, 1, 5, 10], DARK = [0, 15, -1];
     if (s === NEWS_S) return [];
+    if (s === DEV_S) return DEV.rows({ VALUE: VALUE, SEG: SEG, TOGGLE: TOGGLE }, function () { return t.ar; });
     // Adjust the times (meypod/al-azan's adjustments): each of the six, − and + by a minute, -30 to 30. Home,
     // Prayer day, the reminders and the adhan all use the adjusted times.
     if (s === ADJUST_S) return [0, 1, 2, 3, 4, 5].map(function (i) {
       return { kind: STEP, label: function () { return t.prayerNames()[i]; }, low: -30, high: 30, signed: true,
         help: function () {
-          var today = P.timesFor({ method: method(), madhab: S.madhab, adjust: S.adjust }, clock, Date.now(), 0);
+          var today = P.timesFor({ method: method(), madhab: S.madhab, adjust: S.adjust }, clock, Date.now() + home.shift, 0);
           return t.adjustTimeHelp(clockText(today[i]));
         },
         amount: function () { return S.adjust[i] | 0; },
@@ -1335,7 +2666,7 @@
     });
     if (s === PRAYER_S) return [
       { kind: VALUE, label: t.location, help: function () { return t.locationHelp(city.lat, city.lng); },
-        value: function () { return t.ar ? t.place(city.ar, city.countryAr) : t.place(city.en, city.countryEn); },
+        value: function () { return t.place(t.cityOf(city), t.countryOf(city)); },
         open: chooseRegion },
       { kind: VALUE, label: t.method, help: function () { return t.methodAngles(P.angles(method())); },
         value: function () { return t.methodName(method()); },
@@ -1346,7 +2677,7 @@
       { kind: SEG, label: t.asrSchool, help: t.asrSchoolHelp, segs: t.asrSchools,
         selected: function () { return S.madhab === 'hanafi' ? 1 : 0; },
         select: function (i) { S.madhab = i === 1 ? 'hanafi' : 'shafi'; changed(true); } },
-      { kind: STEP, label: t.hijriAdjust, help: function () { return t.hijriToday(hijriText(dayAt(Date.now()))); },
+      { kind: STEP, label: t.hijriAdjust, help: function () { return t.hijriToday(hijriText(dayAt(Date.now() + home.shift))); },
         low: -2, high: 2, amount: function () { return S.hijri | 0; },
         value: function (n) { return t.days(n == null ? S.hijri | 0 : n); },
         setAmount: function (n) { S.hijri = n; changed(false); } },
@@ -1368,6 +2699,21 @@
         open: function () {
           openChooser(t.endRemindRow(), digitsOf(t.remindChoices()), idx(REMIND, S.endRemind, 2),
             function (i) { S.endRemind = REMIND[i]; changed(true); });
+        } },
+      // Before a voluntary fast: one switch for each kind.
+      { kind: VALUE, label: t.fastRow, help: t.fastHelp,
+        value: function () {
+          var n = 0;
+          for (var i = 0; i < P.FAST_SWITCHES; i++) if (S.fasts & (1 << i)) n++;
+          return t.fastValue(n, P.FAST_SWITCHES);
+        },
+        open: function () {
+          var on = [];
+          for (var i = 0; i < P.FAST_SWITCHES; i++) on.push(!!(S.fasts & (1 << i)));
+          openChooser(t.fastRow(), t.fastSwitches(), -1, function (i) {
+            S.fasts = on[i] ? S.fasts | (1 << i) : S.fasts & ~(1 << i);
+            changed(true);
+          }, null, on);
         } },
       { kind: TOGGLE, label: t.adhanRow, help: t.adhanHelp, on: function () { return S.adhan; },
         set: function (b) { S.adhan = b; changed(true); } },
@@ -1393,9 +2739,15 @@
         select: function (i) { S.radioDark = DARK[i]; changed(false); } }
     ];
     return [
+      { kind: VALUE, label: t.sizeRow, help: t.sizeHelp,
+        value: function () {
+          var n = screenInches();
+          return t.inches(n, n === SCREENS[SCREENS.length - 1]) + t.sep() + t.meters(S.distance) + t.sep() + t.textSizes()[idx(TEXT_STEPS, S.textSize, 0)];
+        },
+        open: openSize },
       { kind: SEG, label: t.language, help: t.languageHelp, segs: t.languages,
-        selected: function () { return idx(['system', 'ar', 'en'], S.locale, 0); },
-        select: function (i) { S.locale = ['system', 'ar', 'en'][i]; relaunch(); } },
+        selected: function () { return idx(LOCALES, S.locale, 0); },
+        select: function (i) { S.locale = LOCALES[i]; relaunch(); } },
       { kind: SEG, label: t.digits, help: function () { return ''; }, segs: function () { return ['0123', '٠١٢٣']; },
         selected: function () { return t.eastern ? 1 : 0; },
         select: function (i) { S.digits = i === 1 ? 'eastern' : 'western'; relaunch(); } },
@@ -1403,8 +2755,38 @@
         selected: function () { return idx(['system', '12', '24'], S.clock, 0); },
         select: function (i) { S.clock = ['system', '12', '24'][i]; changed(true); } },
       { kind: TOGGLE, label: t.nightRow, help: t.nightHelp, on: function () { return S.night; },
-        set: function (b) { setNight(b); } }
+        set: function (b) { setNight(b); } },
+      { kind: VALUE, label: t.themeRow, help: t.themeHelp, value: function () { return t.themes()[S.theme] || t.themes()[0]; },
+        open: function () {
+          // Each scheme shows behind the list as focus reaches it; Back puts the chosen one back.
+          openChooser(t.themeRow(), t.themes(), S.theme, function (i) { S.theme = i; changed(false); }, showTheme);
+          ch.back = function () { showTheme(S.theme); };
+        } },
+      { kind: VALUE, label: t.saverRow, help: t.saverHelp, value: function () { return t.savers()[S.saver] || t.savers()[0]; }, open: chooseSaver },
+      { kind: TOGGLE, label: t.saverTimeRow, help: t.saverTimeHelp, on: function () { return S.saverTime; },
+        set: function (b) { S.saverTime = b; changed(false); } }
     ];
+  }
+  /** The page in a colour scheme, without saving it. */
+  function showTheme(i) {
+    THEMES.forEach(function (name, k) { if (name) html.classList.toggle('th-' + name, k === i); });
+  }
+  /**
+   * What the dim screen shows; the two orders of verses then ask where to go on from. With "screen off at once" (the
+   * default) a verse would never be seen, so choosing one keeps the screen on.
+   */
+  function chooseSaver() {
+    openChooser(t.saverRow(), t.savers(), S.saver, function (i) {
+      S.saver = i;
+      if (i !== SAVER.PRAYER && S.radioDark === 0) S.radioDark = -1;
+      changed(false);
+      if (i !== SAVER.MUSHAF && i !== SAVER.REVELATION) return;
+      setTimeout(function () {
+        var at = verseAt(), names = [t.saverResume(at[0], at[1])];
+        for (var s = 1; s <= Q.SURAHS; s++) names.push(t.surahChoice(s));
+        openChooser(t.saverStart(), names, 0, function (k) { if (k) { saveVerse(k, 1); refreshSettings(); } });
+      }, 0);
+    });
   }
 
   function call(fn) { return typeof fn === 'function' ? fn.call(t) : ''; }
@@ -1443,6 +2825,7 @@
     saveSettings();
     derive();
     home.lastMinute = -1;
+    home.cellsKey = '';
     day.lastMinute = -1;
     watch.day = null;
     watchRearm(Date.now());
@@ -1467,15 +2850,15 @@
     m.style.color = 'var(--gold)';
     head.appendChild(m);
     var title = el('div', 'dispb', head, t.settings());
-    title.style.cssText = 'font-size:52px;line-height:1.1;margin:0 16px';
+    title.style.cssText = 'font-size:' + fs(52) + ';line-height:1.1;margin:0 16px';
     set.nav = [];
     for (var i = 0; i < SECTIONS; i++) set.nav.push(navItem(e, i));
     var pv = place(el('div', 'preview', e), 96, 1080 - 56 - 124);
-    el('div', 'mist', pv, t.preview()).style.fontSize = '20px';
+    el('div', 'mist', pv, t.preview()).style.fontSize = fs(20);
     set.previewValue = timeEl(pv, 'disp gold');
-    set.previewValue.style.cssText = 'display:block;font-size:36px;line-height:1.2;margin-top:6px';
+    set.previewValue.style.cssText = 'display:block;font-size:' + fs(36) + ';line-height:1.2;margin-top:6px';
     set.label = place(el('div', 'mist caps', e), 640, 56);
-    set.label.style.fontSize = '22px';
+    set.label.style.fontSize = fs(22);
     set.hints = hintsEl(e, 640, 976);
     // ✓ Saved: on the hint line at the rows' end edge, apart from the hints so they never shift.
     set.saved = placeEnd(el('div', 'saved', e, t.saved()), 96, 976);
@@ -1486,9 +2869,11 @@
       var g = el('div', null, e);
       g.style.display = 'none';
       set.groups.push(g);
-      set.rows.push(rowsFor(s).map(function (r, k) { return buildRow(g, r, k); }));
+      var rows = rowsFor(s);
+      // Eight rows fit above the hint line 98px apart; Reminders has ten.
+      var pitch = rows.length > 9 ? 86 : rows.length > 8 ? 94 : 98;
+      set.rows.push(rows.map(function (r, k) { return buildRow(g, r, k, pitch); }));
     }
-    showUpdate();
   }
 
   function navItem(parent, i) {
@@ -1498,8 +2883,8 @@
     return b;
   }
 
-  function buildRow(g, r, k) {
-    var b = r.el = place(el('div', 't r2 srow', g), 640, 112 + k * 98, 1184, 88);
+  function buildRow(g, r, k, pitch) {
+    var b = r.el = place(el('div', 't r2 srow', g), 640, 112 + k * pitch, 1184, Math.min(88, pitch - 6));
     var words = el('div', 'words', b);
     r.lb = el('div', 'lb nowrap', words);
     r.hp = el('div', 'hp', words);
@@ -1596,6 +2981,7 @@
    * the row is OK. Returns true when it handled the click.
    */
   function pointerSetting(target) {
+    if (set.size) { sizeClick(target); return true; }
     var rows = set.rows && set.rows[set.section];
     if (!rows) return false;
     for (var i = 0; i < rows.length; i++) {
@@ -1619,7 +3005,7 @@
     if (!set.rows) return;
     var rows = set.rows[set.section];
     for (var i = 0; i < rows.length; i++) renderRow(rows[i]);
-    setTime(set.previewValue, dayAt(Date.now()).times[ASR]);
+    setTime(set.previewValue, dayAt(Date.now() + home.shift).times[ASR]);
   }
 
   /**
@@ -1747,26 +3133,31 @@
 
   /**
    * A list over the screen: OK picks, Back cancels, or opens the list before it when the caller sets ch.back after
-   * this. onFocus, if given, hears each item as focus reaches it.
+   * this. onFocus, if given, hears each item as focus reaches it. Only the focused row is filled; the current choice
+   * is gold words and a check at the end. With switches (one boolean per item), it is a list of switches instead:
+   * OK flips the focused one (pick hears its index) and the list stays open until Back.
    */
-  function openChooser(title, items, selected, pick, onFocus) {
+  function openChooser(title, items, selected, pick, onFocus, switches) {
     if (!ch.scrim) buildChooser();
     ch.pick = pick;
     ch.back = null;
     ch.onFocus = onFocus || null;
     ch.returnTo = cur;
+    ch.switches = switches || null;
     setText(ch.head, title);
     while (ch.items.length < items.length) {
       var it = el('div', 't r0 item', ch.list);
+      it._txt = el('span', 'itxt', it);
+      it.appendChild(icon('check', 30, 2.4, 'ichk'));
       it._focus = (function (x) { return function () { chooserFocused(x); }; })(ch.items.length);
       ch.items.push(it);
     }
     for (var i = 0; i < ch.items.length; i++) {
       var e = ch.items[i];
       if (i < items.length) {
-        setText(e, items[i]);
+        setText(e._txt, items[i]);
         e.style.display = '';
-        e.classList.toggle('chosen', i === selected);
+        e.classList.toggle('chosen', switches ? !!switches[i] : i === selected);
       } else e.style.display = 'none';
     }
     ch.count = items.length;
@@ -1778,7 +3169,8 @@
     ch.box.style.left = '510px';
     ch.scroll = 0;
     ch.list.style.transform = '';
-    setHints(ch.hints, [t.hintMove(), t.hintChoose(), t.hintBackMenu().replace(t.ar ? 'القائمة' : 'Menu', t.cancel())]);
+    setHints(ch.hints, switches ? [t.hintMove(), t.hintToggle(), t.hintDone()]
+      : [t.hintMove(), t.hintChoose(), t.hintBackMenu().replace(t.ar ? 'القائمة' : 'Menu', t.cancel())]);
     ch.on = true;
     ch.scrim.classList.add('on');
     focus(ch.items[Math.max(0, selected)]);
@@ -1794,6 +3186,16 @@
       ch.list.style.transform = 'translateY(' + (-s) + 'px)';
     }
     if (ch.onFocus) ch.onFocus(i);
+  }
+
+  /** The wheel turns the list by three rows; the focus stays at its place on the screen, under the pointer. */
+  function chooserWheel(d) {
+    var to = Math.max(0, Math.min(ch.count * 74 - 6 - ch.viewH, ch.scroll + d * 3 * 74));
+    if (to === ch.scroll) return;
+    var i = ch.index + Math.round((to - ch.scroll) / 74);
+    ch.scroll = to;
+    ch.list.style.transform = to ? 'translateY(' + (-to) + 'px)' : '';
+    focus(ch.items[Math.max(0, Math.min(ch.count - 1, i))]);
   }
 
   function closeChooser(picked) {
@@ -1819,6 +3221,13 @@
       if (back) setTimeout(back, 0);
       return;
     }
+    if (k === KEY.OK && ch.switches) {
+      var i = ch.index;
+      ch.switches[i] = !ch.switches[i];
+      ch.items[i].classList.toggle('chosen', ch.switches[i]);
+      if (ch.pick) ch.pick(i);
+      return showSaved();
+    }
     if (k === KEY.OK) return closeChooser(ch.index);
     if (k === KEY.UP && ch.index > 0) focus(ch.items[ch.index - 1]);
     else if (k === KEY.DOWN && ch.index < ch.count - 1) focus(ch.items[ch.index + 1]);
@@ -1836,7 +3245,7 @@
     var countries = [];
     P.REGIONS[r].forEach(function (en) {
       for (var i = 0; i < P.CITIES.length; i++) {
-        if (P.CITIES[i].countryEn === en) { countries.push(t.ar ? P.CITIES[i].countryAr : en); break; }
+        if (P.CITIES[i].countryEn === en) { countries.push(t.countryOf(P.CITIES[i])); break; }
       }
     });
     var order = null;
@@ -1846,19 +3255,19 @@
       a = bare(a); b = bare(b);
       return order ? order.compare(a, b) : a < b ? -1 : a > b ? 1 : 0;
     });
-    var sel = countries.indexOf(t.ar ? city.countryAr : city.countryEn);
+    var sel = countries.indexOf(t.countryOf(city));
     openChooser(t.regions()[r], countries, sel, function (i) { setTimeout(function () { chooseCity(countries[i], r); }, 0); });
     ch.back = chooseRegion;
   }
   /** A city also takes its usual method and Asr school (Prefs.setCity); their rows can still change them. */
   function chooseCity(country, r) {
     var found = [];
-    P.CITIES.forEach(function (c) { if ((t.ar ? c.countryAr : c.countryEn) === country) found.push(c); });
+    P.CITIES.forEach(function (c) { if (t.countryOf(c) === country) found.push(c); });
     function take(c) { S.city = c.id; S.method = c.method; S.madhab = c.madhab; changed(true); refreshSettings(); }
     if (found.length === 1) return take(found[0]);
     var sel = 0;
     found.forEach(function (c, i) { if (c.id === city.id) sel = i; });
-    openChooser(country, found.map(function (c) { return t.ar ? c.ar : c.en; }), sel, function (i) { take(found[i]); });
+    openChooser(country, found.map(function (c) { return t.cityOf(c); }), sel, function (i) { take(found[i]); });
     ch.back = function () { chooseCountry(r); };
   }
   /** Station: the broadcast stations or the reciters, then one of them. Playing radio moves to it at once. */
@@ -1870,7 +3279,125 @@
         var sel = Math.max(0, found.indexOf(stationIndex()));
         openChooser(t.stationGroups()[g], found.map(function (i) { return t.stationChoice(DATA.STATIONS[i]); }), sel,
           function (k) { radioSwitch(found[k]); if (screen === set) refreshSettings(); });
+        // Back goes one step back, as in Location's lists.
+        ch.back = chooseStation;
       }, 0);
+    });
+  }
+
+  // ---------------------------------------------------------------- screen and text size (Afnon's size view)
+
+  /** Screen sizes (inches) and seat distances (metres) offered; the last means that and more. */
+  var SCREENS = [32, 43, 50, 55, 65], DISTANCES = [2, 3, 4, 5];
+  /** The diagonal in the TV's model name («65UN7240PVG»), 0 when it has none. */
+  var detected = 0;
+  try {
+    var model = parseInt(String(JSON.parse(PS.deviceInfo).modelName).replace(/^\D+/, ''), 10);
+    if (model >= 24 && model <= 110) detected = model;
+  } catch (e) { /* the desktop preview, or a TV that doesn't say */ }
+  /** The one picked, else the nearest offered to what the TV says, else 55. */
+  function screenInches() {
+    if (S.screenIn) return S.screenIn;
+    if (!detected) return 55;
+    return SCREENS.reduce(function (a, b) { return Math.abs(b - detected) < Math.abs(a - detected) ? b : a; });
+  }
+  /** Drawn for 3 m from a 55″ screen; text looks smaller in proportion to distance ÷ screen height. */
+  function suggestedText(inches, metres) {
+    var need = metres / (inches * 0.0254 * 9 / Math.sqrt(337)) / 4.38;
+    return need < 1.04 ? 0 : need < 1.12 ? 1 : 2;
+  }
+
+  /**
+   * The three choices, a line each, beside Home's own lines at the size they give. ▲▼ pick a line, ◀▶ change it (a new
+   * screen or distance suggests the text size again), OK saves all three, Back leaves them as they were.
+   */
+  function openSize() {
+    var e = el('div', 'sizep', set.el), z = set.size = { el: e, line: 0, lines: [],
+      pick: [Math.max(0, SCREENS.indexOf(screenInches())), idx(DISTANCES, S.distance, 1), idx(TEXT_STEPS, S.textSize, 0)] };
+    blur();
+    var title = place(el('div', 'dispb', e, t.sizeRow()), 96, 56);
+    title.style.cssText += ';font-size:52px;line-height:1.1';
+    place(el('div', 'mist', e, t.sizeHelp()), 96, 140, 860).style.fontSize = '22px';
+    [[t.screenSizeRow(), detected ? t.screenSizeDetected(detected) : t.screenSizeHelp(), SCREENS.map(function (n, i) { return t.inches(n, i === SCREENS.length - 1); })],
+      [t.distanceRow(), t.distanceHelp(), DISTANCES.map(function (n, i) { return t.meters(n, i === DISTANCES.length - 1); })],
+      [t.textSizeRow(), '', t.textSizes()]].forEach(function (l, i) {
+      var b = place(el('div', 'szline', e), 96, 196 + i * 220), chs;
+      el('div', 'lb', b, l[0]);
+      var hp = el('div', 'hp', b, l[1]);
+      chs = el('div', 'chs', b);
+      z.lines.push({ el: b, hp: hp, ch: l[2].map(function (c, k) {
+        var x = el('span', null, chs, c);
+        if (k) x.style[rtl ? 'marginRight' : 'marginLeft'] = '10px';
+        if (i === 0) x.dir = 'ltr';
+        return x;
+      }) });
+    });
+    // Home's lines, as they are at this moment.
+    var card = z.card = place(el('div', 'szcard', e), 1000, 196), d = dayAt(Date.now() + home.shift), n = names(d)[d.nextIndex];
+    function line(cls, px, text, top, centre) {
+      var x = el('div', cls, card, text);
+      x.style.cssText = 'line-height:1.35;font-size:' + (px < 60 ? fs(px) : px + 'px') + ';margin-top:' + top + 'px' + (centre ? ';text-align:center' : '');
+    }
+    line('mist', 20, t.homePreview(), 0);
+    line('', 26, hijriText(d) + t.sep() + t.city(), 18);
+    line('gold', 20, t.nextTag(), 18);
+    line('gold', 26, n + '  ' + clockText(d.nextTime), 0);
+    line('mist', 22, t.nextPrayer(), 26, true);
+    line('gold dispb', 88, n, 0, true);
+    line('mist', 26, t.d(t.adhanAt() + ' ' + clockText(d.nextTime) + t.sep() + t.city()), 0, true);
+    line('', 30, t.settings(), 26);
+    line('mist', 20, t.languageHelp(), 0);
+    setHints(hintsEl(e, 96, 976), [t.hintMove(), t.hintChange(), t.hintSave()]);
+    el('span', null, e.lastChild, t.hintBackCancel());
+    renderSize();
+  }
+  function renderSize() {
+    var z = set.size;
+    setText(z.lines[2].hp, t.textSizeHelp(t.textSizes()[suggestedText(SCREENS[z.pick[0]], DISTANCES[z.pick[1]])]));
+    z.lines.forEach(function (l, i) {
+      l.el.classList.toggle('f', i === z.line);
+      l.ch.forEach(function (c, k) { c.classList.toggle('on', k === z.pick[i]); });
+    });
+    z.card.style.setProperty('--ts', TEXT_STEPS[z.pick[2]] / 100);
+  }
+  function pickSize(line, i) {
+    var z = set.size;
+    z.line = line;
+    z.pick[line] = Math.max(0, Math.min(z.lines[line].ch.length - 1, i));
+    if (line < 2) z.pick[2] = suggestedText(SCREENS[z.pick[0]], DISTANCES[z.pick[1]]);
+    renderSize();
+  }
+  function closeSize() {
+    if (!set.size) return;
+    set.el.removeChild(set.size.el);
+    set.size = null;
+  }
+  function saveSize() {
+    var p = set.size.pick, text = TEXT_STEPS[p[2]], same = text === S.textSize;
+    S.screenIn = SCREENS[p[0]];
+    S.distance = DISTANCES[p[1]];
+    S.textSize = text;
+    saveSettings();
+    if (!same) return relaunch();
+    closeSize();
+    refreshSettings();
+    focusRow(set.rowIndex);
+    showSaved();
+  }
+  function sizeKey(k) {
+    var z = set.size;
+    if (k === KEY.OK) return saveSize();
+    if (k === KEY.BACK) { closeSize(); return focusRow(set.rowIndex); }
+    if (k === KEY.UP || k === KEY.DOWN) { z.line = Math.max(0, Math.min(2, z.line + (k === KEY.UP ? -1 : 1))); return renderSize(); }
+    pickSize(z.line, z.pick[z.line] + ((k === KEY.RIGHT) !== rtl ? 1 : -1));
+  }
+  /** The pointer picks a choice; pressed again on the one picked, it saves. */
+  function sizeClick(target) {
+    var z = set.size;
+    z.lines.forEach(function (l, i) {
+      var k = l.ch.indexOf(target);
+      if (k < 0 || set.size !== z) return;
+      if (z.line === i && z.pick[i] === k) saveSize(); else pickSize(i, k);
     });
   }
 
@@ -1909,10 +3436,11 @@
     if (now.ctx) endCall(false);
     ctx.key = key;
     ctx.opened = Date.now();
+    // An open list closes first: the focus to come back to is what it was opened from, not one of its rows.
+    if (ch.on) closeChooser(null);
     ctx.prev = screen && screen !== now ? screen : null;
     ctx.prevFocus = cur;
     now.ctx = ctx;
-    if (ch.on) closeChooser(null);
     show('now');
     var n = t.prayerNames();
     if (prayer === DHUHR && P.isFriday(clock, time)) n[DHUHR] = t.jumuah();
@@ -1966,7 +3494,7 @@
     if (!leave) return;
     if (ctx.cold) { exitApp(); return; }
     show(ctx.prev ? nameOf(ctx.prev) : 'home');
-    if (ctx.prevFocus && ctx.prev) focus(ctx.prevFocus);
+    if (ctx.prev && usable(ctx.prevFocus)) focus(ctx.prevFocus);
     if (ctx.hidden) toBackground();
   }
   function closeCall() { endCall(true); }
@@ -1977,7 +3505,7 @@
     endCall(false);
     if (ctx.cold) { exitApp(); return; }
     show(ctx.prev ? nameOf(ctx.prev) : 'home');
-    if (ctx.prevFocus && ctx.prev) focus(ctx.prevFocus);
+    if (ctx.prev && usable(ctx.prevFocus)) focus(ctx.prevFocus);
   }
 
   function nameOf(s) { for (var k in screens) if (screens[k] === s) return k; return 'home'; }
@@ -1996,7 +3524,7 @@
    * and the announcement come from here at once (the service's events land a few seconds later and are skipped).
    * Only changes while the page runs count: arm() takes whatever is already due as done.
    */
-  var watch = { reminded: '', called: '', announced: '', ended: '', day: null, minute: -1 };
+  var watch = { reminded: '', called: '', announced: '', ended: '', card: '', day: null, minute: -1 };
 
   function due(nowMs) {
     var minute = Math.floor(nowMs / 60000);
@@ -2062,15 +3590,21 @@
       key = d.nextIndex + ':' + d.nextTime;
       if (key !== watch.reminded) {
         watch.reminded = key;
-        if (screen === home) showReminder();
+        // Under an open list the card would take its keys: it comes when the list closes.
+        if (screen === home) { if (ch.on) watch.card = key; else showReminder(); }
         if (S.remindVoice) speak('before_', d.nextIndex, d.friday);
       }
+    }
+    if (watch.card && !ch.on) {
+      if (r.remind && screen === home && watch.card === d.nextIndex + ':' + d.nextTime) showReminder();
+      watch.card = '';
     }
     // After any line that is playing (the next prayer's reminder often comes at the same moment).
     if (r.end && !dream.on && !offv.on && !Sound.kind) {
       key = r.end.prayer + ':' + r.end.time;
       if (key !== watch.ended) { watch.ended = key; speak('end_', r.end.prayer, d.friday); }
     }
+    fastTick(nowMs);
   }
 
   // ---------------------------------------------------------------- screen off and the dim screen
@@ -2108,6 +3642,7 @@
     if (!offv.el) buildOff();
     setText(offv.note, t.station(station()) + '\n' + t.screenOffNote());
     offv.el.classList.add('on');
+    stage.classList.add('veiled');
     offv.on = true;
     fadeOffNote(6000);
     tellService();
@@ -2128,6 +3663,7 @@
     offv.on = false;
     clearTimeout(offv.timer);
     offv.el.classList.remove('on');
+    stage.classList.remove('veiled');
     setBarsLive(offv.bars, false);
   }
 
@@ -2137,14 +3673,16 @@
    * every 60 s with an 800 ms fade. After Settings → Radio → Screen off while listening (at once by default) it
    * goes all black. Any key comes back.
    */
-  var IDLE_MS = 5 * 60000, DRIFT_MS = 60000, FADE_MS = 800, DREAM_W = 440, DREAM_H = 640;
+  // The group is drawn at 440×640 and shown 1.2× larger (Afnon's screensaver): DREAM_W/H are its size on screen, for
+  // drifting inside the edges.
+  var IDLE_MS = 5 * 60000, DRIFT_MS = 60000, FADE_MS = 800, DREAM_SCALE = 1.2, DREAM_W = 440 * 1.2, DREAM_H = 640 * 1.2;
   var lastInput = Date.now();
   var dream = { on: false, start: 0, lastDrift: 0, minute: -1, dark: false, day: null };
 
   function buildDream() {
     var v = dream.el = el('div', 'veil', stage);
     var g = dream.group = el('div', 'dgroup', v);
-    var s = svgEl('svg', { width: DREAM_W, height: DREAM_H, 'class': 'dline' }, g);
+    var s = svgEl('svg', { width: 440, height: 640, 'class': 'dline' }, g);
     svgEl('path', { d: 'M2 580L2 230C2 120 100 52 220 2C340 52 438 120 438 230L438 580' }, s);
     var c = el('div', 'dcol', g);
     dream.clock = timeEl(c, 'dclock disp num tnum');
@@ -2155,9 +3693,16 @@
     var r = dream.radio = el('div', 'drow', c);
     dream.bars = bars(r, 3, 22, 20);
     dream.rtext = el('div', 'dradio', r);
+    // The evening before a fast until its Fajr, as Afnon's screensaver: the fast's icon and «غدًا: يوم عرفة», then
+    // «السحور حتى …» under it (one line won't fit the arch).
+    dream.fast = el('div', 'dfast', c);
+    var fr = el('div', 'dfrow', dream.fast);
+    dream.ficon = fr.appendChild(icon('moon', 24, 1.6));
+    dream.fname = el('span', null, fr);
+    dream.fsuhoor = el('div', 'dsuhoor', dream.fast);
   }
   function placeDream(x, y) {
-    dream.group.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+    dream.group.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) scale(' + DREAM_SCALE + ')';
   }
   function showDream() {
     if (dream.on) return;
@@ -2169,16 +3714,20 @@
     dream.group.style.visibility = '';
     dream.group.style.opacity = '';
     // The design's own spot first; drifting starts a minute later.
-    placeDream(1140, 250);
+    placeDream(1140, 200);
     dream.el.classList.add('on');
+    stage.classList.add('veiled');
     tellService();
     note('dim screen on');
+    versesUp();
     renderDream(Date.now());
   }
   function hideDream() {
     dream.on = false;
     clearTimeout(dream.fade);
     dream.el.classList.remove('on');
+    stage.classList.remove('veiled');
+    versesDown();
     setBarsLive(dream.bars, false);
     dream.dark = false;
   }
@@ -2190,6 +3739,10 @@
     dream.fade = setTimeout(function () { placeDream(x, y); dream.group.style.opacity = ''; }, FADE_MS);
   }
   function renderDream(nowMs) {
+    // at=<ISO time> (a test) moves the dim screen's clock with Home's; how long it has been on, and drifting, keep
+    // real time (with the moved clock it drifted every second).
+    var realMs = nowMs;
+    nowMs += home.shift;
     var minute = Math.floor(nowMs / 60000), d = dream.day;
     var arrived = d && Text.secondsUntil(d.nextTime, nowMs) === 0;
     if (!d || arrived || minute !== dream.minute) {
@@ -2198,6 +3751,13 @@
       setTime(dream.clock, nowMs);
       setText(dream.date, t.d(t.weekdays()[d.weekday] + t.sep() + d.hijriDay + ' ' + t.hijriMonths()[d.hijriMonth]));
       setText(dream.next, names(d)[d.nextIndex] + ' ' + clockText(d.nextTime));
+      // The evening before a fast until its Fajr: its name and suhoor's end.
+      var fast = fastUpcoming(d, nowMs);
+      setText(dream.fname, fast ? t.fastHome(fast.kind, fast.day, fast.weekday, fast.tomorrow) : '');
+      if (fast) setIcon(dream.ficon, FAST_ICONS[fast.kind]);
+      setText(dream.fsuhoor, fast ? t.suhoorEnds(clockText(d.suhoorEnd)) : '');
+      dream.fast.style.display = fast ? '' : 'none';
+      dream.fast.parentNode.classList.toggle('fast', !!fast);
     }
     var secs = Text.secondsUntil(d.nextTime, nowMs);
     setText(dream.left, t.inMinutes(Math.floor((secs + 59) / 60), Text.duration(secs, false)));
@@ -2205,17 +3765,158 @@
     dream.radio.style.display = on ? '' : 'none';
     if (on) setText(dream.rtext, t.station(station()) + t.sep() + t.radioStatus(Radio.state));
     var minutes = S.radioDark;
-    var due = on && minutes >= 0 && nowMs - dream.start >= minutes * 60000;
+    var due = on && minutes >= 0 && realMs - dream.start >= minutes * 60000;
     if (due !== dream.dark) {
       dream.dark = due;
       dream.group.style.visibility = due ? 'hidden' : '';
     }
     setBarsLive(dream.bars, on && !due && Radio.state === Radio.PLAYING);
-    if (!due && nowMs - dream.lastDrift >= DRIFT_MS) drift();
+    if (verse.on) return verseTick(realMs, due, d);
+    if (!due && realMs - dream.lastDrift >= DRIFT_MS) drift();
   }
 
-  // Radio off ends both (ScreenOffActivity finishes; on LG the dim screen is the radio's).
+  // Radio off ends the black screen (ScreenOffActivity finishes), and the dim screen it brought.
   Radio.listeners.push(function () { if (!Radio.wanted && (offv.on || dream.on)) wake(); });
+
+  // ---------------------------------------------------------------- the dim screen's verses (AfnonDream, Mushaf)
+
+  /**
+   * Settings → Display → Dim screen: the Quran's verses instead of the arch, one after another from where they stopped
+   * (first surah to last, or in the order of revelation), or one verse all day. Each has a spot of its own, and the
+   * verse of the day a new one every minute, so nothing burns in. at is when it came up (0 while none is, or one
+   * fades), keep how long it stays, darkAt when the screen went black (that time doesn't count).
+   */
+  var verse = { on: false, at: 0, keep: 0, darkAt: 0, gen: 0, surah: 1, ayah: 1 };
+  var VERSE_H = 1080 - 2 * 56, VERSE_SIZES = [76, 68, 60, 54, 48, 43, 39, 35, 31], DAILY_ROOM = 160;
+  /** A reading time: this long to begin with and this much a word, between these ends. */
+  var READ_START_MS = 6000, READ_WORD_MS = 500, READ_MIN_MS = 20000, READ_MAX_MS = 120000;
+
+  /** Where the chosen order goes on from: [surah, ayah]. */
+  function verseAt() {
+    var v = String(S.saver === SAVER.REVELATION ? S.verseRev : S.verse).split(':');
+    return [Math.max(1, Math.min(Q.SURAHS, v[0] | 0)), Math.max(1, v[1] | 0)];
+  }
+  function saveVerse(surah, ayah) {
+    S[S.saver === SAVER.REVELATION ? 'verseRev' : 'verse'] = surah + ':' + ayah;
+    saveSettings();
+  }
+
+  function versesUp() {
+    if (!S.saver) return;
+    verse.on = true;
+    verse.at = verse.darkAt = 0;
+    var gen = ++verse.gen;
+    if (!verse.el) {
+      var g = verse.el = el('div', 'vgroup', dream.el);
+      verse.basmala = el('div', 'vbasmala', g);
+      verse.arabic = el('div', 'varabic', g);
+      verse.ref = el('div', 'vref', g);
+      verse.rule = el('div', 'vrule', g);
+      verse.foot = el('div', 'vfoot', g);
+      verse.fast = el('div', 'vfast', g);
+    }
+    verse.el.style.opacity = '0';
+    verse.el.style.display = '';
+    dream.group.style.display = 'none';
+    Q.load(function (ok) {
+      if (gen !== verse.gen) return;
+      if (!ok) {
+        // Without its text the next prayer shows, as before.
+        note('the Quran text could not be read');
+        versesDown();
+        return;
+      }
+      var v = verseAt();
+      verse.surah = v[0];
+      verse.ayah = v[1];
+      dream.minute = -1;
+      showVerse();
+    });
+  }
+  function versesDown() {
+    verse.on = false;
+    verse.gen++;
+    clearTimeout(verse.timer);
+    if (verse.el) verse.el.style.display = 'none';
+    dream.group.style.display = '';
+  }
+
+  /**
+   * Quranic text as it is set, never changed: each pause mark hangs on its word, lowered to the letters, and it (or the
+   * sajdah sign) never starts a line.
+   */
+  function setQuran(e, s) {
+    e.textContent = '';
+    s.replace(/ (?=[\u06D6-\u06DC\u06E9])/g, '\u00A0').split(/(\u00A0[\u06D6-\u06DC])/).forEach(function (part) {
+      if (/^\u00A0[\u06D6-\u06DC]$/.test(part)) el('span', 'pm', e, part);
+      else if (part) e.appendChild(document.createTextNode(part));
+    });
+  }
+
+  /** The verse as large as fits, in a spot of its own; in an order, saved to go on from. */
+  function showVerse() {
+    var daily = S.saver === SAVER.DAY;
+    if (daily) {
+      var w = clock.wall(Date.now() + home.shift), of = Q.ofDay(Math.floor(w.getTime() / 86400000));
+      verse.surah = of[0];
+      verse.ayah = of[1];
+    }
+    var v = Q.get(verse.surah, verse.ayah);
+    verse.surah = v.surah;
+    verse.ayah = v.ayah;
+    if (!daily) saveVerse(v.surah, v.ayah);
+    setQuran(verse.basmala, v.basmala || '');
+    verse.basmala.style.display = v.basmala ? '' : 'none';
+    setQuran(verse.arabic, v.arabic);
+    setText(verse.ref, t.verseRef(v.surah, v.ayah));
+    verseLines(Date.now(), dream.day || dayAt(Date.now() + home.shift));
+    var room = VERSE_H - (daily ? DAILY_ROOM : 0);
+    for (var i = 0; i < VERSE_SIZES.length; i++) {
+      verse.arabic.style.fontSize = VERSE_SIZES[i] + 'px';
+      verse.basmala.style.fontSize = Math.round(VERSE_SIZES[i] * 0.55) + 'px';
+      if (verse.el.offsetHeight <= room) break;
+    }
+    var x = 96 + Math.random() * Math.max(0, 1920 - 192 - verse.el.offsetWidth);
+    var y = 56 + Math.random() * Math.max(0, VERSE_H - verse.el.offsetHeight);
+    verse.el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+    verse.keep = daily ? DRIFT_MS : Math.max(READ_MIN_MS, Math.min(READ_MAX_MS, READ_START_MS + READ_WORD_MS * v.arabic.split(' ').length));
+    verse.at = Date.now();
+    verse.el.style.opacity = dream.dark ? '0' : '1';
+  }
+
+  /** Every second while the verses are up; due: the screen is black for the radio, so no verse goes by unseen. */
+  function verseTick(nowMs, due, d) {
+    verseLines(nowMs, d);
+    if (due) {
+      if (!verse.darkAt) { verse.darkAt = nowMs; verse.el.style.opacity = '0'; }
+      return;
+    }
+    if (verse.darkAt) {
+      if (verse.at) { verse.at += nowMs - Math.max(verse.darkAt, verse.at); verse.el.style.opacity = '1'; }
+      verse.darkAt = 0;
+    }
+    if (!verse.at || nowMs - verse.at < verse.keep) return;
+    verse.at = 0;
+    verse.el.style.opacity = '0';
+    var gen = verse.gen;
+    verse.timer = setTimeout(function () {
+      if (gen !== verse.gen) return;
+      if (S.saver !== SAVER.DAY) {
+        var n = Q.next(verse.surah, verse.ayah, S.saver === SAVER.REVELATION);
+        verse.surah = n[0];
+        verse.ayah = n[1];
+      }
+      showVerse();
+    }, FADE_MS);
+  }
+  /** Under the verse: the time and the next prayer, and a coming fast (Settings turns them off). */
+  function verseLines(nowMs, d) {
+    verse.rule.style.display = verse.foot.style.display = S.saverTime ? '' : 'none';
+    setText(verse.foot, clockText(nowMs + home.shift) + t.sep() + names(d)[d.nextIndex] + ' ' + clockText(d.nextTime));
+    var fast = S.saverTime ? fastUpcoming(d, nowMs + home.shift) : null;
+    setText(verse.fast, fast ? t.fastHome(fast.kind, fast.day, fast.weekday, fast.tomorrow) + t.sep() + t.suhoorEnds(clockText(fast.suhoor)) : '');
+    verse.fast.style.display = fast ? '' : 'none';
+  }
 
   // ---------------------------------------------------------------- the clock
 
@@ -2226,11 +3927,11 @@
    * says so instead of times and nothing is called or spoken; the moment it is set, or jumps, everything is
    * worked out again and the service is told, so it reschedules the adhan.
    */
-  var Time = { valid: true, lastTick: 0 };
+  var Time = { valid: true, lastTick: 0, badSince: 0, bridges: [] };
   function lunaSubscribe(uri, params, cb) {
     if (!TV) return;
     var b = new PalmServiceBridge();
-    Time.bridge = b;   // kept, or the subscription would end with it
+    Time.bridges.push(b);   // kept, or the subscription would end with it
     b.onservicecallback = function (m) { try { cb(JSON.parse(m)); } catch (e) { /* not JSON */ } };
     b.call(uri, JSON.stringify(params));
   }
@@ -2257,6 +3958,8 @@
   function tick(force) {
     clearTimeout(tickTimer);
     if (document.hidden) { Time.lastTick = 0; return; }
+    // The next second is set before anything is drawn: an error below costs that second, not the clock and the adhan.
+    tickTimer = setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
     var nowMs = Date.now();
     // A jump of more than a minute between seconds: the clock was set (or changed by hand).
     if (Time.lastTick && Math.abs(nowMs - Time.lastTick - 1000) > 60000) {
@@ -2265,19 +3968,33 @@
       return clockChanged();
     }
     Time.lastTick = nowMs;
+    streamWatch();
     // Until the clock is set: no times on Home, nothing called or spoken.
     home.el && home.el.classList.toggle('notime', !Time.valid);
     if (!Time.valid) {
       if (screen === home && home.arch) {
-        setText(home.arch.label, t.settingTime());
+        // A minute on, it isn't coming by itself soon: what is paused, and the way to set it by hand.
+        if (!Time.badSince) Time.badSince = nowMs;
+        var stuck = Math.abs(nowMs - Time.badSince) > 60000;
+        setText(home.arch.label, stuck ? t.clockWrongTitle() : t.settingTime());
         setText(home.arch.name, '');
         setText(home.arch.count, '');
-        setText(home.arch.sub, '');
+        setText(home.arch.sub, stuck ? t.clockWrongBody() : '');
+        if (stuck !== home.setClock) {
+          home.setClock = stuck;
+          setText(home.footText, stuck ? t.clockSet() : t.today());
+          if (cur === home.foot) cur._focus();
+        }
         home.arch.sub2.style.display = 'none';
         home.lastMinute = -1;
       }
-      tickTimer = setTimeout(tick, 1000);
       return;
+    }
+    if (Time.badSince) {
+      Time.badSince = 0;
+      home.setClock = false;
+      if (home.footText) setText(home.footText, t.today());
+      if (cur === home.foot) cur._focus();
     }
     if (Math.floor(nowMs / 60000) !== toldMinute) { toldMinute = Math.floor(nowMs / 60000); tellService(true); }
     // Under the black or dim screen the screen beneath is left alone; it catches up when it shows again.
@@ -2288,9 +4005,9 @@
       // The card outlived its prayer (the call took over, or the time passed).
       if (home.card && Text.secondsUntil(home.cardFor, nowMs) === 0) dismissReminder();
     } else if (screen === day) renderDay(force === true);
+    else if (screen === dt) renderDayTimes();
     watchTick(nowMs);
     if (!dream.on && !offv.on && Radio.wanted && screen !== now && nowMs - lastInput >= IDLE_MS) showDream();
-    tickTimer = setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
   }
 
   // ---------------------------------------------------------------- keys
@@ -2322,23 +4039,26 @@
 
   function key(k) {
     lastInput = Date.now();
+    if (DEV) DEV.detail('key ' + k + ' on ' + nameOf(screen) + ' ' + describe(cur));
     if (wake()) return;
     if (ch.on) return chooserKey(k);
     if (screen === home) homeKey(k);
     else if (screen === day) dayKey(k);
+    else if (screen === dt) dayTimesKey(k);
     else if (screen === set) settingsKey(k);
     else if (screen === now) nowKey(k);
   }
 
   // The Magic Remote's pointer: hovering focuses, clicking is OK.
-  stage.addEventListener('mouseover', function (e) {
-    var x = e.target;
+  stage.addEventListener('mouseover', function (e) { point(e.target); });
+  function point(x) {
     while (x && x !== stage && !(x.classList && x.classList.contains('t'))) x = x.parentNode;
     if (!x || x === stage || x === cur) return;
     if (ch.on && x.parentNode !== ch.list) return;
     if (day.picker && day.picker.on) return;
-    // While a Settings row is edited, nothing else.
-    if (screen === set && set.editing) return;
+    // With the reminder or fasting card up, only the card's buttons; while a Settings row is edited, nothing else.
+    if (screen === home && home.card && !home.card.contains(x)) return;
+    if (screen === set && (set.editing || set.size)) return;
     if (screen === set) {
       for (var s = 0; s < SECTIONS; s++) if (set.nav[s] === x) { if (set.section !== s) showSection(s); return focusNav(); }
       var rows = set.rows[set.section];
@@ -2346,13 +4066,29 @@
       return;
     }
     if (x.offsetParent) focus(x);
-  });
+  }
   stage.addEventListener('click', function (e) {
     lastInput = Date.now();
     if (wake()) return;
     // Settings: − / + and a choice's segments act at once under the pointer.
     if (screen === set && !ch.on && pointerSetting(e.target)) return;
-    if (cur) key(KEY.OK);
+    // The two screens with nothing to point at take a click anywhere as OK: the live video in full (its quality
+    // list) and the day in detail (its next look).
+    if (!ch.on && (screen === dt || screen === home && Live.full && !home.card)) return key(KEY.OK);
+    // Elsewhere only what is under the pointer: a click on an empty place opened whatever had the focus.
+    point(e.target);
+    if (cur && cur.contains(e.target)) key(KEY.OK);
+  });
+  // The Magic Remote's wheel turns what doesn't fit on one screen: a list, What's new.
+  var wheelAt = 0;
+  stage.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    lastInput = Date.now();
+    if (wake() || !e.deltaY || Date.now() - wheelAt < 100) return;
+    wheelAt = Date.now();
+    var d = e.deltaY > 0 ? 1 : -1;
+    if (ch.on) chooserWheel(d);
+    else if (screen === set && set.section === NEWS_S) set.news.scrollTop += d * 240;
   });
 
   // ---------------------------------------------------------------- leaving and coming back
@@ -2375,8 +4111,10 @@
     if (document.hidden) {
       // Leaving Afnon (Home, another app) ends the call, as NowActivity.onStop does, and stops the radio and any
       // preview: nothing of Afnon's keeps playing behind another app.
+      wake();
       if (now.ctx) leaveCall();
-      if (ch.on && ch.onFocus) closeChooser(null);
+      if (ch.on) closeChooser(null);
+      showTheme(S.theme);   // a scheme only looked at in the list
       stopPreview();
       radioStop();
       liveStop();
@@ -2417,8 +4155,8 @@
         visible: !document.hidden,
         settings: {
           city: S.city, method: method(), madhab: S.madhab, adjust: S.adjust, bells: S.bells, adhan: S.adhan, remind: S.remind,
-          endRemind: S.endRemind,
-          remindVoice: S.remindVoice, announce: S.announce, ar: t.ar, eastern: t.eastern, h24: h24
+          endRemind: S.endRemind, fasts: S.fasts, hijri: S.hijri | 0,
+          remindVoice: S.remindVoice, announce: S.announce, ar: t.ar, id: t.id, eastern: t.eastern, h24: h24
         }
       }, function (r) {
         if (r.next) note('scheduled ' + r.next.kind + ' p' + r.next.prayer + ' at ' + new Date(r.next.at).toISOString() + (r.persist ? ' (persist)' : ''));
@@ -2448,7 +4186,7 @@
     }
     return false;
   }
-  function updateReady() { return !!(Update.mine && Update.store && newerVersion(Update.store, Update.mine)); }
+  function updateReady() { return !DEV && !!(Update.mine && Update.store && newerVersion(Update.store, Update.mine)); }
 
   function getJson(url, cb) {
     var x = new XMLHttpRequest();
@@ -2460,6 +4198,8 @@
 
   /** now: whenever the last look was (test=update); pretend: a store version to show, for testing. */
   function checkUpdate(now, pretend) {
+    // The GitHub package updates from GitHub, not from the store.
+    if (DEV) return DEV.look(now);
     // This version, from the app's own appinfo.json.
     if (!Update.mine) return getJson('appinfo.json', function (a) {
       if (a && a.version) { Update.mine = String(a.version); checkUpdate(now, pretend); }
@@ -2483,8 +4223,10 @@
   /** The dots on Settings and What's new, and What's new's own line, as things stand. */
   function showUpdate() {
     var on = updateReady();
-    if (home.gear) home.gear.classList.toggle('upd', on);
+    var dev = !!DEV && DEV.waiting();
+    if (home.gear) home.gear.classList.toggle('upd', on || dev);
     if (set.nav) set.nav[NEWS_S].classList.toggle('upd', on);
+    if (set.nav && DEV) set.nav[DEV_S].classList.toggle('upd', dev);
     if (set.updLine) {
       set.updLine.style.display = on ? '' : 'none';
       if (on) {
@@ -2495,7 +4237,7 @@
   }
 
   function openStore() {
-    note('opening the LG Content Store for ' + Update.store);
+    note('opening the LG Content Store');
     luna('luna://com.webos.applicationManager/launch', { id: STORE_ID }, function (r) {
       if (!r.returnValue) note('store launch failed: ' + (r.errorText || ''));
     });
@@ -2516,11 +4258,13 @@
    *   test=screenoff                  Home's Screen off button (radio on, the black screen); any key comes back
    *   test=dream                      the dim screen now (radio on);  idle=<seconds> its idle time, this session
    *   test=update                     checks the LG Content Store version now (version=<x.y.z> pretends it)
+   *   test=fast&fast=0..7            the fasting card of that kind;  test=clock  the TV's clock not set, or set again
+   *   test=dim                        the dim screen now, without the radio
    *   test=mem                        logs the page's memory
    *   live=makkah|madinah|off         the live video on Home;  quality=<height> first;  full=1 full screen
    *   set=key:value,…                 changes saved settings (callClose:10, night:1, radioDark:15 …)
-   *   locale=ar|en|system digits=eastern|western clock=12|24|system
-   *   open=day|settings               opens a screen;  keys=down,ok,back,…  presses keys 450 ms apart
+   *   locale=ar|en|id|system digits=eastern|western clock=12|24|system
+   *   open=day|daytimes|settings|size               opens a screen;  keys=down,ok,back,…  presses keys 450 ms apart
    */
   function params(p, relaunch) {
     // Language, digits and clock were applied before anything was built; a relaunch starts the page again.
@@ -2534,13 +4278,17 @@
     }
     if (+p.idle > 0) { IDLE_MS = +p.idle * 1000; lastInput = Date.now(); note('idle time ' + p.idle + ' s'); }
     if (p.set) applySettings(String(p.set));
+    // The day in detail's look (0 half circle, 1 one prayer at a time, 2 day band).
+    if (p.look != null && p.look !== '') S.dayShape = Math.max(0, Math.min(2, +p.look | 0));
     if (p.call != null && p.call !== '') {
       var hidden = relaunch && document.hidden;
       if (PS.activate) PS.activate();
       openCall(+p.call, +p.time || Date.now(), { cold: !relaunch, hidden: hidden, test: +p.test === 1 });
       return;
     }
-    if (p.open === 'day') openDay();
+    if (p.open === 'size') { set.section = DISPLAY_S; set.onNav = false; set.rowIndex = 0; show('settings'); openSize(); }
+    else if (p.open === 'day') openDay();
+    else if (p.open === 'daytimes') openDayTimes();
     else if (p.open === 'settings') openSettings();
     var kind = p.test;
     if (kind === 'reminder' || kind === 'call' || kind === 'announce' || kind === 'voice') {
@@ -2556,6 +4304,16 @@
       // Android's test=reminder: Home's own reminder card, now.
       if (screen !== home) show('home');
       showReminder();
+    } else if (kind === 'fast') {
+      // test=fast&fast=0..7 (Prayer's kinds): the fasting card with a sample date of that kind, now; &both on a
+      // Monday (one fast, both intentions), &short as after its first card, &pinned as from Home's chip.
+      if (screen !== home) show('home');
+      var fk = (+p.fast | 0) % 8, sample = P.FAST_SAMPLE[fk];
+      var fw = p.both || fk === P.MONDAY ? 1 : fk === P.THURSDAY ? 4 : 3;
+      var tf = P.fastInfo(fk, { day: sample[0], month: sample[1], year: 1448 }, fw, 'test');
+      tf.tomorrow = true;
+      tf.suhoor = dayAt(Date.now()).suhoorEnd;
+      showFast(tf, p.pinned ? 'pinned' : p.short ? 'short' : null);
     } else if (kind === 'friday' || kind === 'ramadan' || kind === 'now') shiftTo(kind);
     else if (kind === 'radio') radioToggle();
     else if (kind === 'update') checkUpdate(true, p.version);
@@ -2564,9 +4322,14 @@
     if (p.at && !isNaN(Date.parse(p.at))) {
       home.shift = Date.parse(p.at) - Date.now();
       home.day = null;
-      if (screen !== home) show('home');
+      // With open=, that screen at the moved clock (the day in detail follows it); otherwise Home.
+      if (p.open) show(nameOf(screen));
+      else if (screen !== home) show('home');
       tick(true);
     }
+    // test=clock: the TV's clock not set for over a minute, or set again; test=dim: the dim screen without the radio.
+    if (kind === 'clock') { Time.valid = !Time.valid; Time.badSince = Time.valid ? Time.badSince : 1; clockChanged(); }
+    if (kind === 'dim') showDream();
     if (p.live) {
       if (screen !== home) show('home');
       if (+p.quality > 0) { S.liveQuality = +p.quality; saveSettings(); }
@@ -2648,12 +4411,23 @@
   }
 
   document.addEventListener('webOSRelaunch', function (e) {
-    var p = (e && e.detail) || launchParams();
+    var p = ours((e && e.detail) || launchParams());
     if (!(p.call != null && p.call !== '') && PS.activate) PS.activate();
     params(p, true);
   });
 
+  /**
+   * The launch params that are Afnon's own: plain words and numbers. LG adds objects of its own when the TV
+   * itself opens the app (its On Timer sent {"locale":{"country":…}}, which was saved as the language).
+   */
+  function ours(p) {
+    var o = {};
+    for (var k in p) if (p[k] === null || typeof p[k] !== 'object') o[k] = p[k];
+    return o;
+  }
+
   function displayParams(p) {
+    if (LOCALES.indexOf(p.locale) < 0) delete p.locale;
     if (!(p.locale || p.digits || p.clock)) return false;
     if (p.locale) S.locale = p.locale;
     if (p.digits) S.digits = p.digits === 'auto' ? '' : p.digits;
@@ -2664,14 +4438,14 @@
 
   // ---------------------------------------------------------------- start
 
-  var first = launchParams();
+  var first = ours(launchParams());
   var back = null;
   try { back = JSON.parse(sessionStorage.getItem('afnon-return') || 'null'); sessionStorage.removeItem('afnon-return'); } catch (e) { back = null; }
   if (!back) displayParams(first);
   derive();
-  // The desktop preview scales the 1920×1080 stage to the window; the TV is 1920×1080 already.
-  // shot=1: a 1920×1080 screenshot as the TV shows it, unscaled.
-  if (!window.PalmSystem && !first.shot && window.innerWidth && window.innerWidth !== 1920) {
+  // The stage is 1920×1080. A UHD TV gives the app 1920×1080; an FHD one 1280×720, and the desktop preview whatever
+  // the window is: there the stage is scaled to fit. shot=1: a 1920×1080 screenshot, unscaled.
+  if (!first.shot && window.innerWidth && window.innerWidth !== 1920) {
     var k = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
     stage.style.transform = 'scale(' + k + ')';
     // The page is narrower than 1920 here; in Arabic it would otherwise scroll to the right end.
@@ -2691,6 +4465,8 @@
   } catch (e) { reveal(); }
   setTimeout(reveal, 3000);
 
+  // at= (a test) before the first screen is drawn, or it and the fasting card show the real day.
+  if (first.at && !isNaN(Date.parse(first.at))) home.shift = Date.parse(first.at) - Date.now();
   watchArm(Date.now());
   if (back && back.home) show('home');
   else if (back) {
@@ -2704,6 +4480,15 @@
     params(first, false);
   }
   if (!screen) show('home');
+  // The very first start: the text size for this screen and seat, once (Back keeps it as designed).
+  if (FRESH && TV && screen === home) {
+    saveSettings();
+    set.section = DISPLAY_S;
+    set.onNav = false;
+    set.rowIndex = 0;
+    show('settings');
+    openSize();
+  }
   // From the engine starting the page to the first screen built (scripts parsed, fonts not yet necessarily).
   var timing = window.performance && performance.timing;
   var readyMs = Date.now() - (timing && timing.navigationStart ? timing.navigationStart : started);
@@ -2719,5 +4504,10 @@
       ' ' + (-new Date().getTimezoneOffset()) + ' min, ' + (clock.useDevice ? 'the TV\'s' : 'the city\'s (' + city.zone + ')') + ' clock');
   }, 3000);
   window.afnon = { key: key, show: show, openCall: openCall, showReminder: showReminder, S: S, radio: Radio, time: Time,
-    showDream: showDream, screenOff: screenOff, drift: drift };
+    showDream: showDream, screenOff: screenOff, drift: drift, showFast: showFast };
+  if (DEV) DEV.attach({
+    changed: function () { showUpdate(); if (screen === set) refreshSettings(); },
+    reload: function () { relaunch(); },
+    openStore: function () { openStore(); }
+  });
 })();

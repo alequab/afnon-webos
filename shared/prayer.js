@@ -14,7 +14,7 @@
 
   // Prefs.METHODS order; the names are adhan-java's enum names (kept in settings, as on Android).
   var METHODS = ['EGYPTIAN', 'UMM_AL_QURA', 'MUSLIM_WORLD_LEAGUE', 'KARACHI', 'DUBAI', 'KUWAIT', 'QATAR',
-    'NORTH_AMERICA', 'MOON_SIGHTING_COMMITTEE', 'SINGAPORE', 'OMAN_AWQAF'];
+    'NORTH_AMERICA', 'MOON_SIGHTING_COMMITTEE', 'SINGAPORE', 'OMAN_AWQAF', 'MOROCCO_HABOUS'];
   var JS_NAME = {
     EGYPTIAN: 'Egyptian', UMM_AL_QURA: 'UmmAlQura', MUSLIM_WORLD_LEAGUE: 'MuslimWorldLeague', KARACHI: 'Karachi',
     DUBAI: 'Dubai', KUWAIT: 'Kuwait', QATAR: 'Qatar', NORTH_AMERICA: 'NorthAmerica',
@@ -30,6 +30,8 @@
     SGP = 'SINGAPORE', NA = 'NORTH_AMERICA', MSC = 'MOON_SIGHTING_COMMITTEE';
   /** Oman's Ministry of Awqaf: 18° Fajr and Isha, +5 min on Dhuhr, Asr and Maghrib (Afnon 0.7's Method.OMAN_AWQAF). */
   var OM = 'OMAN_AWQAF';
+  /** Morocco's Ministry of Habous: 19°/17°, Dhuhr +5 min, each city's own horizon (habous() below). */
+  var MA = 'MOROCCO_HABOUS';
   /** Hanafi Asr (about an hour later), the usual school in Pakistan, Bangladesh and most of North India. */
   var HANAFI = 'hanafi';
   function c(id, ar, en, car, cen, lat, lng, method, zone, madhab) {
@@ -123,6 +125,52 @@
     c('taiz', 'تعز', 'Taiz', 'اليمن', 'Yemen', 13.5789, 44.0219, MWL, 'YE'),
     c('hodeidah', 'الحديدة', 'Hodeidah', 'اليمن', 'Yemen', 14.8022, 42.9511, MWL, 'YE'),
     c('mukalla', 'المكلا', 'Mukalla', 'اليمن', 'Yemen', 14.5333, 49.1333, MWL, 'YE'),
+    // Morocco, capital first, then by size, on the Ministry of Habous's timetable, each at the point its table matches
+    // (within 7 km of the centre), so its horizon in HORIZON goes with it (Afnon 0.8).
+    c('rabat', 'الرباط', 'Rabat', 'المغرب', 'Morocco', 34.0218, -6.8509, MA, 'MA'),
+    c('casablanca', 'الدار البيضاء', 'Casablanca', 'المغرب', 'Morocco', 33.5945, -7.6600, MA, 'MA'),
+    c('fes', 'فاس', 'Fes', 'المغرب', 'Morocco', 34.0347, -5.0162, MA, 'MA'),
+    c('tangier', 'طنجة', 'Tangier', 'المغرب', 'Morocco', 35.7695, -5.8145, MA, 'MA'),
+    c('marrakech', 'مراكش', 'Marrakech', 'المغرب', 'Morocco', 31.6258, -8.0242, MA, 'MA'),
+    c('meknes', 'مكناس', 'Meknes', 'المغرب', 'Morocco', 33.8984, -5.5772, MA, 'MA'),
+    c('oujda', 'وجدة', 'Oujda', 'المغرب', 'Morocco', 34.6779, -1.9343, MA, 'MA'),
+    c('kenitra', 'القنيطرة', 'Kenitra', 'المغرب', 'Morocco', 34.2646, -6.6002, MA, 'MA'),
+    c('agadir', 'أكادير', 'Agadir', 'المغرب', 'Morocco', 30.4205, -9.5639, MA, 'MA'),
+    c('tetouan', 'تطوان', 'Tetouan', 'المغرب', 'Morocco', 35.5697, -5.3658, MA, 'MA'),
+    c('safi', 'آسفي', 'Safi', 'المغرب', 'Morocco', 32.2994, -9.2445, MA, 'MA'),
+    c('mohammedia', 'المحمدية', 'Mohammedia', 'المغرب', 'Morocco', 33.6958, -7.3893, MA, 'MA'),
+    c('khouribga', 'خريبكة', 'Khouribga', 'المغرب', 'Morocco', 32.8856, -6.9088, MA, 'MA'),
+    c('eljadida', 'الجديدة', 'El Jadida', 'المغرب', 'Morocco', 33.2433, -8.5088, MA, 'MA'),
+    c('benimellal', 'بني ملال', 'Beni Mellal', 'المغرب', 'Morocco', 32.3342, -6.3583, MA, 'MA'),
+    c('nador', 'الناظور', 'Nador', 'المغرب', 'Morocco', 35.1736, -2.9368, MA, 'MA'),
+    c('taza', 'تازة', 'Taza', 'المغرب', 'Morocco', 34.2302, -4.0101, MA, 'MA'),
+    c('settat', 'سطات', 'Settat', 'المغرب', 'Morocco', 33.0024, -7.6299, MA, 'MA'),
+    c('berrechid', 'برشيد', 'Berrechid', 'المغرب', 'Morocco', 33.2677, -7.5811, MA, 'MA'),
+    c('khemisset', 'الخميسات', 'Khemisset', 'المغرب', 'Morocco', 33.8303, -6.0776, MA, 'MA'),
+    c('guelmim', 'كلميم', 'Guelmim', 'المغرب', 'Morocco', 28.9864, -10.0624, MA, 'MA'),
+    c('laayoune', 'العيون', 'Laayoune', 'المغرب', 'Morocco', 27.1545, -13.2254, MA, 'MA'),
+    c('berkane', 'بركان', 'Berkane', 'المغرب', 'Morocco', 34.9267, -2.3494, MA, 'MA'),
+    c('taroudant', 'تارودانت', 'Taroudant', 'المغرب', 'Morocco', 30.4707, -8.8079, MA, 'MA'),
+    c('ksarelkebir', 'القصر الكبير', 'Ksar El Kebir', 'المغرب', 'Morocco', 34.9991, -5.9098, MA, 'MA'),
+    c('larache', 'العرائش', 'Larache', 'المغرب', 'Morocco', 35.1951, -6.1540, MA, 'MA'),
+    c('sidislimane', 'سيدي سليمان', 'Sidi Slimane', 'المغرب', 'Morocco', 34.2599, -5.9523, MA, 'MA'),
+    c('khenifra', 'خنيفرة', 'Khenifra', 'المغرب', 'Morocco', 32.9358, -5.6847, MA, 'MA'),
+    c('errachidia', 'الرشيدية', 'Errachidia', 'المغرب', 'Morocco', 31.9291, -4.4491, MA, 'MA'),
+    c('sidikacem', 'سيدي قاسم', 'Sidi Kacem', 'المغرب', 'Morocco', 34.2264, -5.7164, MA, 'MA'),
+    c('tiznit', 'تزنيت', 'Tiznit', 'المغرب', 'Morocco', 29.6986, -9.7313, MA, 'MA'),
+    c('ouarzazate', 'ورزازات', 'Ouarzazate', 'المغرب', 'Morocco', 30.9202, -6.9359, MA, 'MA'),
+    c('dakhla', 'الداخلة', 'Dakhla', 'المغرب', 'Morocco', 23.6941, -15.9731, MA, 'MA'),
+    c('essaouira', 'الصويرة', 'Essaouira', 'المغرب', 'Morocco', 31.5118, -9.7771, MA, 'MA'),
+    c('alhoceima', 'الحسيمة', 'Al Hoceima', 'المغرب', 'Morocco', 35.2450, -3.9363, MA, 'MA'),
+    c('ouazzane', 'وزان', 'Ouazzane', 'المغرب', 'Morocco', 34.7979, -5.5819, MA, 'MA'),
+    c('tantan', 'طانطان', 'Tan-Tan', 'المغرب', 'Morocco', 28.4376, -11.1087, MA, 'MA'),
+    c('sefrou', 'صفرو', 'Sefrou', 'المغرب', 'Morocco', 33.8249, -4.8483, MA, 'MA'),
+    c('tinghir', 'تنغير', 'Tinghir', 'المغرب', 'Morocco', 31.5213, -5.5312, MA, 'MA'),
+    c('midelt', 'ميدلت', 'Midelt', 'المغرب', 'Morocco', 32.6803, -4.7449, MA, 'MA'),
+    c('azrou', 'آزرو', 'Azrou', 'المغرب', 'Morocco', 33.3942, -5.2263, MA, 'MA'),
+    c('chefchaouen', 'شفشاون', 'Chefchaouen', 'المغرب', 'Morocco', 35.1688, -5.2683, MA, 'MA'),
+    c('ifrane', 'يفرن', 'Ifrane', 'المغرب', 'Morocco', 33.5276, -5.1074, MA, 'MA'),
+    c('zagora', 'زاكورة', 'Zagora', 'المغرب', 'Morocco', 30.3279, -5.8520, MA, 'MA'),
     // United States & Canada
     c('newyork', 'نيويورك', 'New York', 'الولايات المتحدة', 'United States', 40.7128, -74.0060, NA, 'ET'),
     // New York's times are up to 15 minutes off in Albany over the year (Afnon 0.7).
@@ -132,6 +180,14 @@
     c('houston', 'هيوستن', 'Houston', 'الولايات المتحدة', 'United States', 29.7604, -95.3698, NA, 'CT'),
     c('losangeles', 'لوس أنجلوس', 'Los Angeles', 'الولايات المتحدة', 'United States', 34.0522, -118.2437, NA, 'PT'),
     c('toronto', 'تورونتو', 'Toronto', 'كندا', 'Canada', 43.6532, -79.3832, NA, 'ET'),
+    c('montreal', 'مونتريال', 'Montreal', 'كندا', 'Canada', 45.5019, -73.5674, NA, 'ET'),
+    c('calgary', 'كالغاري', 'Calgary', 'كندا', 'Canada', 51.0447, -114.0719, NA, 'AB'),
+    c('ottawa', 'أوتاوا', 'Ottawa', 'كندا', 'Canada', 45.4215, -75.6972, NA, 'ET'),
+    c('edmonton', 'إدمونتون', 'Edmonton', 'كندا', 'Canada', 53.5461, -113.4938, NA, 'AB'),
+    c('winnipeg', 'وينيبيغ', 'Winnipeg', 'كندا', 'Canada', 49.8951, -97.1384, NA, 'MB'),
+    c('mississauga', 'ميسيساغا', 'Mississauga', 'كندا', 'Canada', 43.5890, -79.6441, NA, 'ET'),
+    c('vancouver', 'فانكوفر', 'Vancouver', 'كندا', 'Canada', 49.2827, -123.1207, NA, 'BC'),
+    c('halifax', 'هاليفاكس', 'Halifax', 'كندا', 'Canada', 44.6488, -63.5752, NA, 'AT'),
     // India
     c('bangalore', 'بنغالور', 'Bengaluru', 'الهند', 'India', 12.9716, 77.5946, KA, 'IN', HANAFI),
     c('kozhikode', 'كوزيكود', 'Kozhikode', 'الهند', 'India', 11.2588, 75.7804, KA, 'IN'),
@@ -239,6 +295,23 @@
     c('rome', 'روما', 'Rome', 'إيطاليا', 'Italy', 41.9028, 12.4964, MWL, 'CE'),
     c('madrid', 'مدريد', 'Madrid', 'إسبانيا', 'Spain', 40.4168, -3.7038, MWL, 'CE'),
     c('sarajevo', 'سراييفو', 'Sarajevo', 'البوسنة والهرسك', 'Bosnia and Herzegovina', 43.8563, 18.4131, MWL, 'CE'),
+    c('copenhagen', 'كوبنهاغن', 'Copenhagen', 'الدنمارك', 'Denmark', 55.6761, 12.5683, MWL, 'CE'),
+    // The rest of the Nordic countries (issue #1), south of the Arctic Circle: beyond it the sun does not set in June.
+    c('aarhus', 'آرهوس', 'Aarhus', 'الدنمارك', 'Denmark', 56.1629, 10.2039, MWL, 'CE'),
+    c('odense', 'أودنسه', 'Odense', 'الدنمارك', 'Denmark', 55.4038, 10.4024, MWL, 'CE'),
+    c('aalborg', 'ألبورغ', 'Aalborg', 'الدنمارك', 'Denmark', 57.0488, 9.9217, MWL, 'CE'),
+    c('stockholm', 'ستوكهولم', 'Stockholm', 'السويد', 'Sweden', 59.3293, 18.0686, MWL, 'CE'),
+    c('gothenburg', 'غوتنبرغ', 'Gothenburg', 'السويد', 'Sweden', 57.7089, 11.9746, MWL, 'CE'),
+    c('malmo', 'مالمو', 'Malmö', 'السويد', 'Sweden', 55.6050, 13.0038, MWL, 'CE'),
+    c('uppsala', 'أوبسالا', 'Uppsala', 'السويد', 'Sweden', 59.8586, 17.6389, MWL, 'CE'),
+    c('oslo', 'أوسلو', 'Oslo', 'النرويج', 'Norway', 59.9139, 10.7522, MWL, 'CE'),
+    c('bergen', 'بيرغن', 'Bergen', 'النرويج', 'Norway', 60.3913, 5.3221, MWL, 'CE'),
+    c('trondheim', 'تروندهايم', 'Trondheim', 'النرويج', 'Norway', 63.4305, 10.3951, MWL, 'CE'),
+    c('stavanger', 'ستافانغر', 'Stavanger', 'النرويج', 'Norway', 58.9700, 5.7331, MWL, 'CE'),
+    c('helsinki', 'هلسنكي', 'Helsinki', 'فنلندا', 'Finland', 60.1699, 24.9384, MWL, 'FI'),
+    c('tampere', 'تامبيره', 'Tampere', 'فنلندا', 'Finland', 61.4978, 23.7610, MWL, 'FI'),
+    c('turku', 'توركو', 'Turku', 'فنلندا', 'Finland', 60.4518, 22.2666, MWL, 'FI'),
+    c('reykjavik', 'ريكيافيك', 'Reykjavik', 'آيسلندا', 'Iceland', 64.1466, -21.9426, MWL, 'IS'),
     // Africa
     c('nairobi', 'نيروبي', 'Nairobi', 'كينيا', 'Kenya', -1.2921, 36.8219, MWL, 'KE'),
     c('lagos', 'لاغوس', 'Lagos', 'نيجيريا', 'Nigeria', 6.5244, 3.3792, MWL, 'NG'),
@@ -255,11 +328,11 @@
    */
   var REGIONS = [
     ['Egypt', 'Saudi Arabia', 'UAE', 'Kuwait', 'Qatar', 'Jordan', 'Palestine', 'Lebanon', 'Syria', 'Iraq', 'Bahrain',
-      'Oman', 'Yemen'],
+      'Oman', 'Yemen', 'Morocco'],
     ['India', 'Pakistan', 'Bangladesh', 'Sri Lanka', 'Maldives', 'Indonesia', 'Malaysia', 'Singapore', 'Brunei',
       'Thailand', 'Japan', 'South Korea', 'Turkey'],
     ['United Kingdom', 'France', 'Germany', 'Netherlands', 'Belgium', 'Austria', 'Switzerland', 'Italy', 'Spain',
-      'Bosnia and Herzegovina'],
+      'Bosnia and Herzegovina', 'Denmark', 'Sweden', 'Norway', 'Finland', 'Iceland'],
     ['United States', 'Canada'],
     ['Kenya', 'Nigeria', 'South Africa'],
     ['Australia', 'New Zealand']
@@ -282,17 +355,19 @@
    * Standard offset in minutes and the summer-time rule, as of 2026: a country's code, or for the United States
    * and Canada the zone's (ET, CT, PT), and CE for the Central European countries. Written out rather than taken
    * from the engines' time-zone data: Chromium 68 and Node 8 predate Egypt's return to summer time (2023) and
-   * Jordan's and Syria's move to +3 all year (2022).
+   * Jordan's and Syria's move to +3 all year (2022). In 2026 (IANA tzdb 2026b to 2026f) British Columbia stayed on
+   * -7, Alberta on -6 and Manitoba on -5 all year, and Morocco went back to GMT (decree 2.26.530, 20 September).
    */
   var ZONES = {
     EG: { std: 120, dst: 'egypt' }, SA: { std: 180 }, AE: { std: 240 }, KW: { std: 180 }, QA: { std: 180 },
     JO: { std: 180 }, PS: { std: 120, dst: 'palestine' }, LB: { std: 120, dst: 'lebanon' }, SY: { std: 180 },
     IQ: { std: 180 }, BH: { std: 180 }, OM: { std: 240 }, YE: { std: 180 },
     ET: { std: -300, dst: 'us' }, CT: { std: -360, dst: 'us' }, PT: { std: -480, dst: 'us' },
+    AT: { std: -240, dst: 'us' }, MB: { std: -300 }, AB: { std: -360 }, BC: { std: -420 }, MA: { std: 0 },
     IN: { std: 330 }, PK: { std: 300 }, BD: { std: 360 }, LK: { std: 330 }, MV: { std: 300 }, ID: { std: 420 },
     IDC: { std: 480 }, IDE: { std: 540 },
     MY: { std: 480 }, SG: { std: 480 }, BN: { std: 480 }, TH: { std: 420 }, JP: { std: 540 }, KR: { std: 540 },
-    TR: { std: 180 }, GB: { std: 0, dst: 'eu' }, CE: { std: 60, dst: 'eu' }, KE: { std: 180 }, NG: { std: 60 },
+    TR: { std: 180 }, GB: { std: 0, dst: 'eu' }, CE: { std: 60, dst: 'eu' }, FI: { std: 120, dst: 'eu' }, IS: { std: 0 }, KE: { std: 180 }, NG: { std: 60 },
     ZA: { std: 120 }, AU: { std: 600, dst: 'australia' }, NZ: { std: 720, dst: 'newzealand' }
   };
 
@@ -385,6 +460,9 @@
     'Asia/Muscat': 'OM', 'Asia/Aden': 'YE',
     'America/New_York': 'ET', 'US/Eastern': 'ET', 'America/Toronto': 'ET', 'Canada/Eastern': 'ET',
     'America/Chicago': 'CT', 'US/Central': 'CT', 'America/Los_Angeles': 'PT', 'US/Pacific': 'PT',
+    'America/Montreal': 'ET', 'America/Halifax': 'AT', 'America/Winnipeg': 'MB', 'America/Edmonton': 'AB',
+    'America/Vancouver': 'BC', 'Africa/Casablanca': 'MA', 'Africa/El_Aaiun': 'MA', 'Europe/Copenhagen': 'CE',
+    'Europe/Stockholm': 'CE', 'Europe/Oslo': 'CE', 'Europe/Helsinki': 'FI', 'Atlantic/Reykjavik': 'IS',
     'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Asia/Karachi': 'PK', 'Asia/Dhaka': 'BD', 'Asia/Dacca': 'BD',
     'Asia/Colombo': 'LK', 'Indian/Maldives': 'MV', 'Asia/Jakarta': 'ID', 'Asia/Pontianak': 'ID',
     'Asia/Makassar': 'IDC', 'Asia/Ujung_Pandang': 'IDC', 'Asia/Jayapura': 'IDE', 'Asia/Kuala_Lumpur': 'MY',
@@ -443,6 +521,10 @@
       // (mara.gov.om/arabic/calendar_page1.asp): every prayer within about two minutes across 2026.
       p = new adhan.CalculationParameters('Other', 18, 18);
       p.methodAdjustments = { fajr: 0, sunrise: 0, dhuhr: 5, asr: 5, maghrib: 5, isha: 0 };
+    } else if (method === 'MOROCCO_HABOUS') {
+      // These only describe it, and stand in where the sun doesn't reach the angles: its times are habous()'s.
+      p = new adhan.CalculationParameters('Other', 19, 17);
+      p.methodAdjustments = { fajr: 0, sunrise: 0, dhuhr: 5, asr: 0, maghrib: 0, isha: 0 };
     } else p = adhan.CalculationMethod[JS_NAME[method] || JS_NAME.EGYPTIAN]();
     p.madhab = madhab === 'hanafi' ? adhan.Madhab.Hanafi : adhan.Madhab.Shafi;
     // adhan-java 1.2.1 rounds every method to the nearest minute (adhan-js rounds Singapore up).
@@ -450,39 +532,248 @@
     return p;
   }
 
+  // ---------------------------------------------------------------- Morocco (Afnon's Habous.java)
+
+  /**
+   * Arc minutes below the horizon at sunrise and at Maghrib, per Moroccan city: the ministry gives each its own, lower
+   * in the Atlas than on the coast. Fitted by Afnon to its October 2026 table at the points in CITIES.
+   */
+  var HORIZON = {
+    rabat: [86, 97], casablanca: [92, 104], fes: [105, 115], tangier: [98, 109], marrakech: [112, 122],
+    meknes: [111, 121], oujda: [117, 124], kenitra: [93, 104], agadir: [99, 110], tetouan: [109, 118],
+    safi: [88, 100], mohammedia: [84, 96], khouribga: [121, 129], eljadida: [84, 96], benimellal: [131, 138],
+    nador: [92, 103], taza: [122, 129], settat: [104, 114], berrechid: [95, 106], khemisset: [106, 116],
+    guelmim: [115, 125], laayoune: [85, 99], berkane: [92, 103], taroudant: [99, 109], ksarelkebir: [88, 100],
+    larache: [84, 95], sidislimane: [85, 95], khenifra: [126, 132], errachidia: [126, 132], sidikacem: [105, 115],
+    tiznit: [99, 110], ouarzazate: [133, 137], dakhla: [89, 104], essaouira: [86, 99], alhoceima: [92, 102],
+    ouazzane: [116, 124], tantan: [99, 111], sefrou: [126, 132], tinghir: [140, 143], midelt: [143, 145],
+    azrou: [137, 141], chefchaouen: [130, 135], ifrane: [139, 143], zagora: [120, 127]
+  };
+  /** Seconds the ministry's current tables put Asr and Isha after the rules below. */
+  var ASR_LATER = 12, ISHA_LATER = 3;
+  var RAD = Math.PI / 180;
+  function sin(d) { return Math.sin(d * RAD); }
+  function cos(d) { return Math.cos(d * RAD); }
+  function unwind(a) { return a - 360 * Math.floor(a / 360); }
+  /** The sun at a Julian day: declination, right ascension, apparent sidereal time (Meeus, as adhan-js has them). */
+  function sunAt(jd) {
+    var T = (jd - 2451545) / 36525;
+    var L0 = unwind(280.4664567 + 36000.76983 * T + 0.0003032 * T * T);
+    var Lp = unwind(218.3165 + 481267.8813 * T);
+    var node = unwind(125.04452 - 1934.136261 * T + 0.0020708 * T * T + T * T * T / 450000);
+    var M = unwind(357.52911 + 35999.05029 * T - 0.0001537 * T * T);
+    var center = (1.914602 - 0.004817 * T - 0.000014 * T * T) * sin(M) + (0.019993 - 0.000101 * T) * sin(2 * M) +
+      0.000289 * sin(3 * M);
+    var omega = 125.04 - 1934.136 * T;
+    var lambda = unwind(L0 + center - 0.00569 - 0.00478 * sin(omega));
+    var e0 = 23.439291 - 0.013004167 * T - 0.0000001639 * T * T + 0.0000005036 * T * T * T;
+    var e = e0 + 0.00256 * cos(omega);
+    var dPsi = -17.2 / 3600 * sin(node) - 1.32 / 3600 * sin(2 * L0) - 0.23 / 3600 * sin(2 * Lp) + 0.21 / 3600 * sin(2 * node);
+    var dEps = 9.2 / 3600 * cos(node) + 0.57 / 3600 * cos(2 * L0) + 0.1 / 3600 * cos(2 * Lp) - 0.09 / 3600 * cos(2 * node);
+    var theta = unwind(280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * T * T - T * T * T / 38710000);
+    return {
+      dec: Math.asin(sin(e) * sin(lambda)) / RAD,
+      ra: unwind(Math.atan2(cos(e) * sin(lambda), cos(lambda)) / RAD),
+      sidereal: theta + dPsi * cos(e0 + dEps)
+    };
+  }
+  /** Transit, and the hour (UTC) the sun stands at an altitude before or after it, for a calendar day. */
+  function solarDay(lat, lng, y, m, d) {
+    var jd = Date.UTC(y, m, d) / 86400000 + 2440587.5;
+    var a = sunAt(jd - 1), b = sunAt(jd), c = sunAt(jd + 1);
+    function between(y2, y1, y3, n, angles) {
+      var p = y2 - y1, q = y3 - y2;
+      if (angles) { p = unwind(p); q = unwind(q); }
+      return y2 + n / 2 * (p + q + n * (q - p));
+    }
+    function hourAngleAt(n) { return unwind(b.sidereal + 360.985647 * n) + lng - unwind(between(b.ra, a.ra, c.ra, n, true)); }
+    var m0 = (b.ra - lng - b.sidereal) / 360;
+    m0 -= Math.floor(m0);
+    var H = hourAngleAt(m0);
+    H -= 360 * Math.round(H / 360);
+    return {
+      jd: jd, transit: (m0 - H / 360) * 24,
+      hourAngle: function (altitude, after) {
+        var h0 = Math.acos((sin(altitude) - sin(lat) * sin(b.dec)) / (cos(lat) * cos(b.dec))) / RAD;
+        var n = after ? m0 + h0 / 360 : m0 - h0 / 360, at = hourAngleAt(n), dec = between(b.dec, a.dec, c.dec, n);
+        var h = Math.asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(at)) / RAD;
+        return (n + (h - altitude) / (360 * cos(dec) * cos(lat) * sin(at))) * 24;
+      }
+    };
+  }
+  /**
+   * Morocco's Ministry of Habous, whose rules Afnon recovered from its published tables (98.8% of October 2026's times
+   * on the minute, the rest one off): Fajr 19° with its seconds dropped; sunrise and Maghrib at the city's horizon;
+   * Dhuhr transit + 5 min; Asr with the sun's declination at Asr itself; Isha 17°; all but Fajr rounded. UTC ms, or
+   * null where the sun doesn't reach those angles.
+   */
+  function habous(lat, lng, y, m, d, hanafi, horizon) {
+    var s = solarDay(lat, lng, y, m, d), h = s.transit + 3;
+    for (var i = 0; i < 3; i++) {
+      var noon = Math.abs(lat - sunAt(s.jd + h / 24).dec);
+      h = s.hourAngle(Math.atan(1 / ((hanafi ? 2 : 1) + Math.tan(noon * RAD))) / RAD, true);
+    }
+    var hours = [s.hourAngle(-19, false), s.hourAngle(-horizon[0] / 60, false), s.transit + 5 / 60, h + ASR_LATER / 3600,
+      s.hourAngle(-horizon[1] / 60, true), s.hourAngle(-17, true) + ISHA_LATER / 3600];
+    var out = [];
+    for (i = 0; i < 6; i++) {
+      if (isNaN(hours[i])) return null;
+      var ms = Date.UTC(y, m, d) + Math.round(hours[i] * 3600000);
+      out.push(Math.floor((i === FAJR ? ms : ms + 30000) / 60000) * 60000);
+    }
+    return out;
+  }
+
   var hijriFmt;
   /**
-   * The Umm al-Qura month (1–12) of a calendar day (month 0-based; the day may run past the month's end). Where the
-   * engine has no Islamic calendars (Node 8's small ICU), the tabular one, at most a day off.
+   * The Umm al-Qura date of a calendar day (month 0-based; the day may run past the month's end), as Android's ICU
+   * IslamicCalendar gives it: {day, month (0 = Muharram), year}. Where the engine has no Islamic calendars (Node 8's
+   * small ICU), the tabular (Kuwaiti) one, at most a day off.
    */
-  function hijriMonth(y, m, d) {
+  function hijriOf(y, m, d) {
     try {
-      if (hijriFmt === undefined) hijriFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'UTC', month: 'numeric' });
-      var parts = hijriFmt.formatToParts(new Date(Date.UTC(y, m, d, 12)));
-      for (var i = 0; i < parts.length; i++) if (parts[i].type === 'month') return parseInt(parts[i].value, 10);
+      if (hijriFmt === undefined) hijriFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric' });
+      if (hijriFmt) {
+        var o = {};
+        hijriFmt.formatToParts(new Date(Date.UTC(y, m, d, 12))).forEach(function (p) { o[p.type] = parseInt(p.value, 10); });
+        if (o.month) return { day: o.day, month: o.month - 1, year: o.year };
+      }
     } catch (e) { hijriFmt = null; }
     var jd = Math.floor(Date.UTC(y, m, d) / 86400000) + 2440588;
     var l = jd - 1948440 + 10632, n = Math.floor((l - 1) / 10631);
     l = l - 10631 * n + 354;
     var j = Math.floor((10985 - l) / 5316) * Math.floor((50 * l) / 17719) + Math.floor(l / 5670) * Math.floor((43 * l) / 15238);
     l = l - Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) - Math.floor(j / 16) * Math.floor((15238 * j) / 43) + 29;
-    return Math.floor((24 * l) / 709);
+    var mo = Math.floor((24 * l) / 709);
+    return { day: l - Math.floor((709 * mo) / 24), month: mo - 1, year: 30 * n + j - 30 };
   }
+  /** The Umm al-Qura month, 1–12. */
+  function hijriMonth(y, m, d) {
+    return hijriOf(y, m, d).month + 1;
+  }
+
+  /**
+   * Days until 1 Ramadan in Rajab and Sha'ban (1 on the day before it), else -1; y, m, d is the calendar day whose
+   * Hijri date is on screen, with Settings' adjustment, so the two agree (Afnon's PrayerDay.daysToRamadan).
+   */
+  function daysToRamadan(y, m, d) {
+    var month = hijriOf(y, m, d).month;
+    if (month !== 6 && month !== 7) return -1;
+    for (var n = 1; n < 62; n++) if (hijriOf(y, m, d + n).month === 8) return n;
+    return -1;
+  }
+
+  // ---------------------------------------------------------------- voluntary fasts (Afnon's Fasts.java)
+
+  /** Kinds; each but Thursday has its switch bit, and Thursday shares Monday's. */
+  var WHITE_DAYS = 0, DHUL_HIJJAH = 1, ARAFAH = 2, TASUA = 3, ASHURA = 4, SHAWWAL = 5, MONDAY = 6, THURSDAY = 7;
+  var FAST_SWITCHES = 7;
+  /** All on, Monday and Thursday too (the user's choice, 2026-11-25; Afnon leaves those two off). */
+  var FAST_DEFAULT = 127;
+  /** A fast's card comes this long after each prayer's time, so the call and the prayer come first. */
+  var FAST_AFTER_PRAYER_MS = 10 * 60000;
+  /** The five prayers whose time brings a fast's card (Sunrise is not one). */
+  var FAST_PRAYERS = [FAJR, DHUHR, ASR, MAGHRIB, ISHA];
+  var MUHARRAM = 0, SHABAN = 7, RAMADAN = 8, SHAWWAL_M = 9, DHU_AL_HIJJAH = 11;
+
+  function on(bits, kind) { return (bits & (1 << kind)) !== 0; }
+  /**
+   * The fast on this Hijri date (month 0-based) and weekday (0 = Sunday) among the switched-on bits; -1 if none. No
+   * reminder for Eid, the Days of Tashriq, Ramadan or the day of doubt.
+   */
+  function fastKind(month, day, weekday, bits) {
+    if (month === RAMADAN) return -1;
+    if (month === SHAWWAL_M && day === 1) return -1;
+    if (month === DHU_AL_HIJJAH && day >= 10 && day <= 13) return -1;
+    if (month === SHABAN && day >= 29) return -1;
+    if (month === DHU_AL_HIJJAH && day === 9 && on(bits, ARAFAH)) return ARAFAH;
+    if (month === MUHARRAM && day === 10 && on(bits, ASHURA)) return ASHURA;
+    // Fasting the 9th with Ashura is the Sunnah, so the Ashura switch brings Tasu'a's evening too.
+    if (month === MUHARRAM && day === 9 && (on(bits, TASUA) || on(bits, ASHURA))) return TASUA;
+    if (month === DHU_AL_HIJJAH && day <= 8 && on(bits, DHUL_HIJJAH)) return DHUL_HIJJAH;
+    // Once, the evening before the first day they can be fasted, not every night of the month.
+    if (month === SHAWWAL_M && day === 2 && on(bits, SHAWWAL)) return SHAWWAL;
+    if (day >= 13 && day <= 15 && on(bits, WHITE_DAYS)) return WHITE_DAYS;
+    if (weekday === 1 && on(bits, MONDAY)) return MONDAY;
+    if (weekday === 4 && on(bits, MONDAY)) return THURSDAY;
+    return -1;
+  }
+  /**
+   * The latest of the five prayers whose time was FAST_AFTER_PRAYER_MS ago or more (an index), or -1. times are the
+   * day's moments; after Isha its Fajr may be tomorrow's, so Isha's slot lasts until midnight.
+   */
+  function fastSlot(times, nowMs) {
+    for (var i = FAST_PRAYERS.length - 1; i >= 0; i--) {
+      var p = FAST_PRAYERS[i];
+      if (times[p] + FAST_AFTER_PRAYER_MS <= nowMs) return p;
+    }
+    return -1;
+  }
+  /**
+   * A fast as its card, Home's chip and the dim screen show it: the fast's Hijri date and weekday (0 = Sunday), and
+   * whether it is also a Monday or Thursday (one fast, both intentions; whatever that switch says). key is its
+   * Hijri date; slotKey the date and the prayer ("eve" for the quiet ones, "today" before its Fajr).
+   */
+  function fastInfo(kind, h, weekday, slot) {
+    var key = h.year + '-' + h.month + '-' + h.day;
+    return {
+      kind: kind, day: h.day, month: h.month, year: h.year, weekday: weekday,
+      also: !fastQuiet(kind) && (weekday === 1 || weekday === 4),
+      key: key, slotKey: key + ':' + slot
+    };
+  }
+  /**
+   * Afnon's Fasts.next: the fast of the calendar day after this moment's, if its card is due after prayer slot (a
+   * fastSlot), or null. Each of the five prayers before its suhoor brings one: Fajr, Dhuhr and Asr of the day
+   * before, then Maghrib and Isha of its evening, so the second White Day's start after Fajr of the first. Monday
+   * and Thursday are quiet: once, after Maghrib. hijriAdjust is Settings' ±days. moment is that day's Dhuhr: in a
+   * northern summer Isha itself can be past midnight, on the next calendar day.
+   */
+  function fastDue(clock, moment, slot, hijriAdjust, bits) {
+    if (slot < 0) return null;
+    var w = clock.wall(moment);
+    var h = hijriOf(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + 1 + (hijriAdjust | 0));
+    var weekday = (w.getUTCDay() + 1) % 7, kind = fastKind(h.month, h.day, weekday, bits);
+    if (kind < 0) return null;
+    if (fastQuiet(kind)) return slot >= MAGHRIB ? fastInfo(kind, h, weekday, 'eve') : null;
+    return fastInfo(kind, h, weekday, String(slot));
+  }
+  /** Monday and Thursday: a smaller card, with no extra lines. */
+  function fastQuiet(kind) { return kind === MONDAY || kind === THURSDAY; }
+  /** The row of dots under the title: [how many, which is tomorrow (-1 none)], or null. */
+  function fastDots(kind, hijriDay) {
+    switch (kind) {
+      case WHITE_DAYS: return [3, hijriDay - 13];
+      case DHUL_HIJJAH: return [9, hijriDay - 1];
+      case ARAFAH: return [9, 8];
+      case TASUA: return [2, 0];
+      case ASHURA: return [2, 1];
+      case SHAWWAL: return [6, -1];
+      default: return null;
+    }
+  }
+  /** Each kind's [Hijri day, month], for the test hook. */
+  var FAST_SAMPLE = [[13, 6], [3, 11], [9, 11], [9, 0], [10, 0], [2, 9], [20, 1], [23, 1]];
 
   /** Angles for Text.methodAngles: fajr, isha and the Isha interval in minutes (0 when by angle). */
   function angles(method) {
     var p = params(method, 'shafi');
     // plus: the minutes the method adds to Dhuhr, Asr and Maghrib (Oman), else 0.
     return { fajr: p.fajrAngle, isha: p.ishaAngle, interval: p.ishaInterval,
-      plus: (p.methodAdjustments && p.methodAdjustments.dhuhr) | 0 };
+      plus: (p.methodAdjustments && p.methodAdjustments.dhuhr) | 0, habous: method === 'MOROCCO_HABOUS' };
   }
 
   /**
    * The six times (UTC ms) for a local calendar day y, m (0-based), d, as adhan-java's DateComponents does:
    * the calendar day only, whatever the engine's own zone. Whole minutes: where the high-latitude rule sets Fajr
-   * or Isha (Manchester in June), adhan-js's rounding keeps half a second.
+   * or Isha (Manchester in June), adhan-js's rounding keeps half a second. cityId gives Morocco's method its horizon
+   * (elsewhere the standard 50').
    */
-  function times(lat, lng, method, madhab, y, m, d, adjust) {
+  function times(lat, lng, method, madhab, y, m, d, adjust, cityId) {
+    if (method === 'MOROCCO_HABOUS') {
+      var h = habous(lat, lng, y, m, d, madhab === 'hanafi', HORIZON[cityId] || [50, 50]);
+      if (h) return h.map(function (x, i) { return x + (adjust ? adjust[i] | 0 : 0) * 60000; });
+    }
     var p = params(method, madhab);
     // Minutes to add to each time (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha), to match a mosque's timetable.
     if (adjust) {
@@ -509,7 +800,7 @@
     var w = clock.wall(clock.dayStart(ms, days || 0) + 12 * 3600000);
     var city = clock.city;
     return times(city.lat, city.lng, s.method || city.method, s.madhab, w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate(),
-      s.adjust);
+      s.adjust, city.id);
   }
 
   function qibla(lat, lng) {
@@ -526,6 +817,10 @@
     METHODS: METHODS, CITIES: CITIES, REGIONS: REGIONS, region: region, ZONES: ZONES, cityById: cityById,
     Clock: Clock, zoneOffset: zoneOffset,
     deviceHasZone: deviceHasZone, deviceZoneName: deviceZoneName, clockFor: clockFor,
-    times: times, timesFor: timesFor, qibla: qibla, angles: angles, isFriday: isFriday
+    times: times, timesFor: timesFor, qibla: qibla, angles: angles, isFriday: isFriday, hijriOf: hijriOf, daysToRamadan: daysToRamadan, solarDay: solarDay,
+    WHITE_DAYS: WHITE_DAYS, DHUL_HIJJAH: DHUL_HIJJAH, ARAFAH: ARAFAH, TASUA: TASUA, ASHURA: ASHURA,
+    SHAWWAL_FAST: SHAWWAL, MONDAY: MONDAY, THURSDAY: THURSDAY, FAST_SWITCHES: FAST_SWITCHES, FAST_DEFAULT: FAST_DEFAULT,
+    FAST_AFTER_PRAYER_MS: FAST_AFTER_PRAYER_MS, FAST_PRAYERS: FAST_PRAYERS, FAST_SAMPLE: FAST_SAMPLE,
+    fastKind: fastKind, fastSlot: fastSlot, fastInfo: fastInfo, fastDue: fastDue, fastQuiet: fastQuiet, fastDots: fastDots
   };
 });

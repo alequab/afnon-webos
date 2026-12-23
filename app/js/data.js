@@ -13,7 +13,7 @@
   }
 
   /**
-   * Each station's own stream, the one its website or official player uses. Qatar, Jordan and the Saudi ones are HLS;
+   * Each station's own stream, the one its website or official player uses. Qatar, Oman, Jordan and the Saudi ones are HLS;
    * the rest MP3 or AAC. Reciters are mp3quran.net's 24/7 channels, MP3 at 128 kbps.
    */
   var STATIONS = [
@@ -21,6 +21,8 @@
     station('shabab', 'شباب إف إم · قرآن', 'Shabab FM Quran', 'نابلس', 'Nablus', 'https://streaming.zaytonatube.com/ShababFM.aac'),
     station('qatar', QURAN_AR, QURAN_EN, 'قطر', 'Qatar', 'https://live.kwikmotion.com/qmcquranradiolive/quranradio/playlist.m3u8'),
     station('qatar2', QURAN_AR + ' 2', QURAN_EN + ' 2', 'قطر', 'Qatar', 'https://live.kwikmotion.com/qmcquranradio2live/quranradio2/playlist.m3u8'),
+    // Oman's Holy Quran Radio (ayn.om/live/164), Mangomolo's HLS, no token.
+    station('oman', QURAN_AR, QURAN_EN, 'سلطنة عُمان · مسقط', 'Oman · Muscat', 'https://partwota.cdn.mgmlcdn.com/quranrdoorg/quranrdo.stream_aac/chunklist.m3u8'),
     station('jordan', QURAN_AR, QURAN_EN, 'الأردن', 'Jordan', 'https://jrtv-live.ercdn.net/jrradio/quranradio.m3u8'),
     // The Saudi Broadcasting Authority's own audio streams, as Saudi Radio+ (radioplus.sba.sa) plays them: HLS, AAC
     // at about 192 kbps, no token, on the Qatar stations' host.
