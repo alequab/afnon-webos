@@ -3,6 +3,9 @@
 Every row needs Pass or N/A before Submit. The results are the seller's statement to LG: enter them only from a
 real test on a TV (webOS 5, 1.0.1 installed), never from the desktop preview alone.
 
+**Done for 1.0.1:** all 53 rows saved on 2026-11-01 (36 Pass, 17 N/A), and the app submitted the same day. Below is
+the test log, kept for the next version; its "open" and "left" rows were all settled that day.
+
 Seller Lounge saves the list only when all 53 rows have a result ("Please select the select box."), so a
 partial list stays in the open tab only.
 

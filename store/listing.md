@@ -1,10 +1,10 @@
 # LG Content Store listing
 
-Seller Lounge, as entered for 1.0.1 (2026-10-31):
+Seller Lounge, as entered for 1.0.1 (2026-10-31, submitted 2026-11-01):
 
 - **File:** Web, chipset All, platform 2020 and later, SDK 5.0.0, 1920×1080, version 1.0.1.
-- **Countries:** all where the LG store is available, except mainland China (China, CNTV, WASU); Hong Kong and
-  Taiwan kept. **Languages:** Arabic, English.
+- **Countries:** all where the LG store is available, except mainland China (China, CNTV, WASU) and Russia
+  (LG asks for a Russian title and description); Hong Kong and Taiwan kept. **Languages:** Arabic, English.
 - **Service Info:** Life → Religion; General Audiences everywhere (Brazil self-check: All); no adult content;
   contact https://github.com/alequab/afnon-webos/issues; privacy policy `PRIVACY.md`; no data collected or shared.
 - **Feature Info:** no device requirements; both the Magic and the general remote.
