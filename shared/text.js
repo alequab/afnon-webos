@@ -27,6 +27,12 @@
     return s.replace(/[0-9]/g, function (c) { return String.fromCharCode(0x0660 + (c.charCodeAt(0) - 48)); });
   };
 
+  /**
+   * A °, + or − keeps its side of the number in an Arabic line («°135» otherwise), between left-to-right marks: Chromium
+   * 68 turned the digits round inside the isolates Afnon uses.
+   */
+  T.signs = function (s) { return this.ar ? String(s).replace(/[°+−-]/g, '\u200e$&\u200e') : String(s); };
+
   /** The " · " between parts of a line; a comma where "·" would sit beside Eastern digits. */
   T.sep = function () { return this.d(' · '); };
 
@@ -274,8 +280,8 @@
   };
   T.radioDarkRow = function () { return this.ar ? 'إطفاء الشاشة أثناء الاستماع' : 'Screen off while listening'; };
   T.radioDarkHelp = function () {
-    return this.d(this.ar ? 'توفير الكهرباء: تنطفئ الشاشة وتستمر الإذاعة · أي زر يعيدها'
-                          : 'Saves power · the radio plays on · any key wakes it');
+    return this.d(this.ar ? 'تستمر الإذاعة · أي زر يعيد الشاشة'
+                          : 'The radio plays on · any key wakes it');
   };
   T.radioDarkChoices = function () {
     return this.ar ? ['مع شاشة التوقف', 'بعدها بـ 15 د', 'أبدًا'] : ['With screensaver', '15 min later', 'Never'];
@@ -344,10 +350,10 @@
 
   /** "Fajr angle 19.5° · Isha 17.5°", or Isha as minutes after Maghrib where the method fixes it that way. a: Prayer.angles(). */
   T.methodAngles = function (a) {
-    var fajr = (this.ar ? 'زاوية الفجر ' : 'Fajr angle ') + a.fajr + '°';
+    var fajr = (this.ar ? 'زاوية الفجر ' : 'Fajr angle ') + this.signs(a.fajr + '°');
     var isha = a.interval > 0
-      ? (this.ar ? 'العشاء بعد المغرب بـ ' + a.interval + ' دقيقة' : 'Isha ' + a.interval + ' min after Maghrib')
-      : (this.ar ? 'العشاء ' : 'Isha ') + a.isha + '°';
+      ? (this.ar ? 'العشاء بعد المغرب بـ ' + a.interval + ' دقيقة' : 'Isha ' + a.interval + ' min after Maghrib') + (a.ummAlQura ? (this.ar ? ' (120 في رمضان)' : ' (120 in Ramadan)') : '')
+      : (this.ar ? 'العشاء ' : 'Isha ') + this.signs(a.isha + '°');
     // The minutes a method adds, naming only the prayers it changes; in words before the number in Arabic, so no sign
     // lands on the wrong side.
     var add = a.add, ar = this.ar, names = this.prayerNames(), extra = '';
@@ -448,7 +454,7 @@
   T.locationHelp = function (lat, lng) {
     var ns = lat >= 0 ? (this.ar ? 'ش' : 'N') : (this.ar ? 'ج' : 'S');
     var ew = lng >= 0 ? (this.ar ? 'ق' : 'E') : (this.ar ? 'غ' : 'W');
-    return this.d(Math.abs(lat).toFixed(2) + '° ' + ns + ' · ' + Math.abs(lng).toFixed(2) + '° ' + ew
+    return this.d(this.signs(Math.abs(lat).toFixed(2) + '°') + ' ' + ns + ' · ' + this.signs(Math.abs(lng).toFixed(2) + '°') + ' ' + ew
       + (this.ar ? ' · يُختار من القائمة' : ' · chosen from the list'));
   };
   T.place = function (city, country) { return city + (this.ar ? '، ' : ', ') + country; };
@@ -528,7 +534,7 @@
   };
 
   /** "North-west · 320°". */
-  T.bearingLabel = function (degrees) { return this.d(this.octant(degrees) + ' · ' + degrees + '°'); };
+  T.bearingLabel = function (degrees) { return this.d(this.octant(degrees) + ' · ' + this.signs(degrees + '°')); };
   T.facingLine = function (facing) { return (this.ar ? 'تجلس مواجهًا: ' : 'You face: ') + this.bearingLabel(facing); };
   T.tvMarker = function () { return this.ar ? 'التلفاز ▲' : '▲ TV'; };
   T.roomButton = function (set) { return this.ar ? (set ? 'تغيير اتجاه الغرفة' : 'حدّد اتجاه الغرفة') : (set ? 'Change room direction' : 'Set room direction'); };
@@ -537,7 +543,7 @@
     return this.ar ? 'قف مواجهًا للتلفاز، وافتح تطبيق البوصلة في هاتفك وأمسكه مستويًا أمامك، ثم اضبط الرقم هنا على ما تقرؤه. يكفي ذلك مرة واحدة ما دام التلفاز في مكانه.'
                    : 'Stand facing the TV, open the compass app on your phone and hold it flat in front of you, then set the number here to what it reads. Once is enough while the TV stays where it is.';
   };
-  T.roomKeys = function () { return this.d(this.ar ? '◀ ▶  5°     ▲ ▼  45°     OK  حفظ     رجوع  إلغاء' : '◀ ▶  5°     ▲ ▼  45°     OK  Save     Back  Cancel'); };
+  T.roomKeys = function () { return this.d(this.ar ? '◀ ▶  ' + this.signs('5°') + '     ▲ ▼  ' + this.signs('45°') + '     OK  حفظ     رجوع  إلغاء' : '◀ ▶  5°     ▲ ▼  45°     OK  Save     Back  Cancel'); };
   T.hintQibla = function () { return this.ar ? '◀  القبلة' : '▶  Qibla'; };
   T.hintTimes = function () { return this.ar ? '▶  المواقيت' : '◀  Times'; };
   // LG: Home's courtyard keys toward the radio card and Settings.
@@ -662,9 +668,42 @@
     "hintDetails": ["تفاصيل اليوم: أوقات النهي والاختيار", "Day in detail: forbidden and chosen times"]
   };
 
+  /** The day in detail (DAY), by key; a key left out (the hadiths, in Arabic) is the same as in English. */
+  var DAY_ID = {
+    "title": "Rincian hari ini", "open": "Rincian",
+    "fajr": "Waktu Subuh", "fajr.why": "Dari terbit fajar sadik sampai matahari terbit",
+    "afterFajr": "Terlarang setelah Subuh", "afterFajr.why": "Tidak ada salat sunah setelah Subuh sampai matahari terbit",
+    "sunrise": "Terlarang saat matahari terbit",
+    "sunrise.why": "Dari terbit sampai matahari setinggi tombak · ≈ 15 mnt, perkiraan Ibnu Utsaimin",
+    "duha": "Duha", "duha.why": "Tidak ada salat wajib; salat sunah boleh",
+    "zenith": "Terlarang saat istiwa",
+    "zenith.why": "Saat matahari tepat di puncak sampai tergelincir · ≈ 10 mnt, perkiraan Ibnu Utsaimin",
+    "dhuhr": "Waktu Zuhur", "dhuhr.why": "Dari matahari tergelincir sampai masuk Asar",
+    "asr": "Asar · waktu ikhtiar", "asr.why": "Kerjakan sebelum matahari menguning",
+    "afterAsr": "Terlarang setelah Asar", "afterAsr.why": "Tidak ada salat sunah setelah Asar sampai matahari terbenam",
+    "yellow": "Asar · waktu darurat",
+    "yellow.why": "Waktu terlarang: menunda Asar sampai sini hanya karena uzur · mulai saat matahari setinggi tombak, ≈ 15 mnt",
+    "maghrib": "Waktu Magrib", "maghrib.why": "Dari matahari terbenam sampai hilang mega merah",
+    "isha": "Isya · waktu ikhtiar", "isha.why": "Sampai tengah malam",
+    "ishaNeed": "Isya · waktu darurat", "ishaNeed.why": "Tengah malam sampai Subuh: hanya karena uzur",
+    "s.duha": "Duha", "s.dhuhr": "Zuhur", "s.asr": "Ikhtiar", "s.maghrib": "Magrib", "s.isha": "Isya · ikhtiar",
+    "s.ishaNeed": "Darurat", "s.fajr": "Subuh",
+    "half": "Tengah malam", "lastThird": "Sepertiga akhir", "lastThird.row": "Sepertiga malam terakhir",
+    "lastThird.why": "Waktu salat malam", "c.sunrise": "Terbit", "c.zenith": "Istiwa", "c.yellow": "Menguning",
+    "sunUp": "Matahari naik", "yellowing": "Menguning", "zenithMark": "Istiwa", "pageDuha": "Terbit & Duha",
+    "chosen": "Waktu ikhtiar", "need": "Waktu darurat", "needForbidden": "Darurat · terlarang",
+    "left": "sisa %s", "until": "hingga %s", "from": "dari %s", "passed": "Sudah lewat", "nowAt": "Kini %s",
+    "leftUntil": "tersisa, hingga %s", "r.now": "Kini terlarang, %s, hingga %s", "r.next": "Tidak terlarang · berikutnya %s, %s",
+    "r.afterFajr": "setelah Subuh", "r.sunrise": "saat terbit", "r.zenith": "saat istiwa", "r.afterAsr": "setelah Asar",
+    "r.yellow": "saat menguning", "look0": "Setengah lingkaran", "look1": "Salat demi salat", "look2": "Pita hari",
+    "hintLook": "OK  Tampilan berikutnya: %s", "hintMoveLR": "◀ ▶  Pindah", "hintPrayer": "◀ ▶  Salat sebelum dan sesudahnya",
+    "hintBack": "Kembali  Jadwal hari ini", "hintNow": "Kembali  Kini", "hintDetails": "Rincian: waktu terlarang dan waktu ikhtiar"
+  };
+
+
   /** A day-in-detail string; each %s is filled in turn from the arguments, in this screen's digits. */
   T.day = function (key) {
-    var v = DAY[key], s = v ? v[this.ar ? 0 : 1] : key, args = Array.prototype.slice.call(arguments, 1), i = 0;
+    var v = DAY[key], s = this.id && DAY_ID[key] || (v ? v[this.ar ? 0 : 1] : key), args = Array.prototype.slice.call(arguments, 1), i = 0;
     return this.d(s.replace(/%s/g, function () { return args[i++]; }));
   };
 
@@ -890,11 +929,10 @@
     'Sweden': 'Swedia', 'Norway': 'Norwegia', 'Finland': 'Finlandia', 'Iceland': 'Islandia'
   };
   var ID_CITIES = { 'Cairo': 'Kairo', 'Alexandria': 'Iskandariah', 'Jerusalem': 'Yerusalem', 'Damascus': 'Damaskus', 'Baghdad': 'Bagdad', 'Kuwait City': 'Kota Kuwait', 'Singapore': 'Singapura' };
-  function sector(degrees) { return Math.round(((degrees % 360) + 360) % 360 / 45) % 8; }
 
   /**
-   * Every string that has an Indonesian one; the rest stay English: What's new, stations' and voices' names, the
-   * hadith and the day in detail. Prayer and Hijri month names follow Kemenag/KBBI spelling.
+   * Every string that has an Indonesian one (DAY_ID has the day in detail); the rest stay English: What's new, stations'
+   * and voices' names, and the hadith. Prayer and Hijri month names follow Kemenag/KBBI spelling.
    */
   var ID = {
     cityOf: function (c) { return ID_CITIES[c.en] || c.en; },
@@ -1087,13 +1125,13 @@
     fullScreenHint: function () { return '▲▼  Kualitas     Kembali  Keluar'; },
     quality: function () { return 'Kualitas'; },
     radioDarkRow: function () { return 'Matikan layar saat mendengarkan'; },
-    radioDarkHelp: function () { return this.d('Hemat listrik · radio tetap diputar · tombol apa saja menyalakannya'); },
+    radioDarkHelp: function () { return this.d('Radio tetap diputar · tombol apa saja menyalakannya'); },
     radioDarkChoices: function () { return ['Langsung', '+15 mnt', 'Tidak']; },
     endRemindRow: function () { return 'Sebelum waktu habis'; },
     endRemindHelp: function () { return 'Mengucapkan «أوشك وقت صلاة … على الانتهاء» sebelum waktu salat habis'; },
     school: function (madhab) { return madhab === 'hanafi' ? 'Asar: Hanafi' : "Asar: jumhur (Syafi'i)"; },
     methodAngles: function (a) {
-      var isha = a.interval > 0 ? 'Isya ' + a.interval + ' mnt setelah Magrib' : 'Isya ' + a.isha + '°';
+      var isha = a.interval > 0 ? 'Isya ' + a.interval + ' mnt setelah Magrib' + (a.ummAlQura ? ' (120 saat Ramadan)' : '') : 'Isya ' + a.isha + '°';
       var add = a.add, names = this.prayerNames(), extra = '';
       if (add[0] && add[0] === add[1] && add[0] === add[2]) extra = ' · Zuhur, Asar, Magrib +' + add[0] + ' mnt';
       else for (var i = 0; i < 3; i++) if (add[i]) extra += ' · ' + names[2 + i] + ' +' + add[i] + ' mnt';

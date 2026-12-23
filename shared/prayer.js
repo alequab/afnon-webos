@@ -761,7 +761,9 @@
     // add: the minutes the method adds to Dhuhr, Asr and Maghrib; most add one to Dhuhr alone.
     var a = p.methodAdjustments || {};
     return { fajr: p.fajrAngle, isha: p.ishaAngle, interval: p.ishaInterval,
-      add: [a.dhuhr | 0, a.asr | 0, a.maghrib | 0], habous: method === 'MOROCCO_HABOUS' };
+      add: [a.dhuhr | 0, a.asr | 0, a.maghrib | 0], habous: method === 'MOROCCO_HABOUS',
+      // Its Isha is 120 minutes after Maghrib in Ramadan (times).
+      ummAlQura: method === 'UMM_AL_QURA' };
   }
 
   /**

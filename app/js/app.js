@@ -101,6 +101,9 @@
   var LOCALES = ['system', 'ar', 'en', 'id'];
   /** The colour schemes (html.th-… in the stylesheet), in Text.themes' order; the first is the page's own. */
   var THEMES = ['', 'emerald', 'deep-emerald', 'turquoise', 'burgundy', 'plum', 'kiswa'];
+  /** Each scheme's ground and raised colour, for its sample in the list. */
+  var SAMPLES = [['#0C1B33', '#1A3360'], ['#003C1F', '#015C32'], ['#012213', '#004027'], ['#002A33', '#044754'],
+    ['#3A0F16', '#671826'], ['#30142E', '#562253'], ['#1B1B1B', '#353535']];
   /** What the dim screen shows, in Text.savers' order. */
   var SAVER = { PRAYER: 0, MUSHAF: 1, REVELATION: 2, DAY: 3 };
   var S = loadSettings();
@@ -297,6 +300,30 @@
       setText(s, list[i] || '');
       s.style.display = list[i] ? '' : 'none';
     }
+  }
+
+  /**
+   * One line at px (in the viewer's text size), or as much smaller as room asks, down to floor; only then is it cut.
+   * Measured on a canvas, so nothing is laid out. font: "500 Xpx Alexandria". Until the font has loaded the widths are
+   * the fallback's, so what is built before that is fitted again then (refit).
+   */
+  var fitted = [];
+  function fit(e, px, floor, room, font) {
+    var ts = TEXT_STEPS.indexOf(S.textSize) < 0 ? 1 : S.textSize / 100, size = px * ts, s = e.textContent;
+    e._fit = [px, floor, room, font];
+    if (fitted && fitted.indexOf(e) < 0) fitted.push(e);
+    while (size > floor && fontWidth(s, size, font) > room - 1) size = Math.max(floor, size - 0.5);
+    e.style.fontSize = size === px * ts ? '' : size + 'px';
+  }
+  function refit() {
+    var list = fitted || [];
+    fitted = null;
+    list.forEach(function (e) { if (e._fit && document.body.contains(e)) fit(e, e._fit[0], e._fit[1], e._fit[2], e._fit[3]); });
+  }
+  function fontWidth(s, px, font) {
+    textWidth('', px);   // makes the canvas
+    measure.font = font.replace('X', px);
+    return measure.measureText(s).width;
   }
 
   // ---------------------------------------------------------------- focus
@@ -885,7 +912,7 @@
     foot._focus = function () { setArchFocused(true); setHints(home.hints, [t.hintOk(home.setClock ? t.clockSet() : t.today()), t.hintRadio()]); };
     gear._focus = function () { setArchFocused(false); setHints(home.hints, [t.hintOk(t.settings())]); };
     home.ready = true;
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { home.cellsKey = ''; fitCells(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { refit(); home.cellsKey = ''; fitCells(); });
   }
   /** The TV's own settings, for a clock that isn't set. */
   function openTvSettings() { luna('luna://com.webos.applicationManager/launch', { id: 'com.palm.app.settings' }); }
@@ -1122,11 +1149,21 @@
       var past = i !== day.nextIndex && day.times[i] <= now;
       var cls = i === day.nowIndex ? 'now' : i === day.nextIndex ? 'next' : past ? 'past' : '';
       if (c.cls !== cls) { c.cls = cls; c.el.className = 'cell ' + cls; }
-      setText(c.tag, tag);
+      if (c.tag._t !== tag) { setText(c.tag, tag); fitTag(c.tag); }
       setText(c.nm, n[i]);
       setTime(c.tm, day.times[i]);
     }
     fitCells();
+  }
+
+  /**
+   * A cell's tag keeps to one line (SUHOOR and BERBUKA are the longest): the text-size step goes first, down to 20px,
+   * then the space between its capitals.
+   */
+  function fitTag(e) {
+    e.style.fontSize = e.style.letterSpacing = '';
+    for (var px = 20 * S.textSize / 100 - 0.5; px >= 20 && e.scrollWidth > e.clientWidth; px -= 0.5) e.style.fontSize = px + 'px';
+    for (var gap = 0.18; !rtl && gap > 0 && e.scrollWidth > e.clientWidth; gap -= 0.02) e.style.letterSpacing = gap.toFixed(2) + 'em';
   }
 
   /** The six times share the largest size (44 to 30px) at which the widest of them, ص/م and all, fits its cell. */
@@ -1199,6 +1236,7 @@
     el('div', 'lbl caps', card, t.apLabel());
     var left = Text.secondsUntil(day.nextTime, now);
     el('div', 'title dispb', card, t.apTitle(n[day.nextIndex], Math.floor((left + 59) / 60), Text.durationUp(left)));
+    fitTitle(card);
     el('div', 'sub', card, t.apSub(clockText(day.nextTime)));
     var btns = el('div', 'btns', card);
     var ok = el('div', 't cbtn fill', btns, t.apOk());
@@ -1211,6 +1249,14 @@
     home.cardReturn = cur;
     focus(ok);
     setHints(home.hints, [t.hintOk(t.apOk()), t.hintBackHome().replace(t.home(), t.dismiss())]);
+  }
+  /** A card's title a little smaller if that keeps it to one line, rather than one word alone on a second. */
+  function fitTitle(card) {
+    var e = card.querySelector('.title'), px = parseFloat(getComputedStyle(e).fontSize), size = px;
+    e.style.whiteSpace = 'nowrap';
+    while (size > 34 && e.scrollWidth > e.clientWidth) e.style.fontSize = (size -= 1) + 'px';
+    if (e.scrollWidth > e.clientWidth) e.style.fontSize = '';
+    e.style.whiteSpace = '';
   }
   function dismissReminder() {
     if (!home.card) return;
@@ -1271,6 +1317,7 @@
     // it, and the last row names it anyway).
     el('div', 'title dispb', words, quiet || (!t.ar && f.tomorrow) ? t.fastTitle(kind, f.day)
       : t.fastHome(kind, f.day, null, f.tomorrow));
+    fitTitle(card);
     var detail = t.fastDetail(kind, f.day);
     if (detail) el('div', 'sub', words, detail);
     var dots = P.fastDots(kind, f.day);
@@ -1354,7 +1401,8 @@
   function buildDay() {
     var e = day.el = el('div', 'screen', stage);
     e.id = 'day';
-    day.arch = buildArch(e, 500, 24, 16, 'var(--mist)', 0);
+    // The arch's words and the hint line sit where Home has them, so nothing shifts when this screen opens over it.
+    day.arch = buildArch(e, 488, 24, 16, 'var(--mist)', 0);
     var head = place(el('div', 'col', e), 760, 56);
     var title = el('div', 'dispb', head, t.dayTitle());
     title.style.cssText = 'font-size:64px;line-height:1.1';
@@ -1376,12 +1424,12 @@
     dl.style.cssText = 'font-size:' + fs(24);
     dp._ok = openDayTimes;
     dp._focus = function () { setHints(day.hints, [t.hintOk(t.day('open')), t.day('hintDetails')]); };
-    setTimeout(function () { dp.style[rtl ? 'left' : 'right'] = (96 + pill.offsetWidth + 16) + 'px'; }, 0);
+    setTimeout(function () { dp.style[rtl ? 'left' : 'right'] = (96 + pill.offsetWidth + 28) + 'px'; }, 0);
 
     day.rows = [];
     for (var i = 0; i < 6; i++) day.rows.push(dayRow(e, i));
     buildQibla(e);
-    day.hints = hintsEl(e, 760, 976);
+    day.hints = hintsEl(e, 760, 962);
   }
 
   function dayRow(parent, i) {
@@ -1483,6 +1531,10 @@
       setTime(r.tm, d.times[i]);
       paintBell(i);
     }
+    // One column for the times, so the words beside them line up.
+    var widest = 120;
+    day.rows.forEach(function (r) { r.tm.style.minWidth = ''; widest = Math.max(widest, Math.ceil(r.tm.offsetWidth)); });
+    day.rows.forEach(function (r) { r.tm.style.minWidth = widest + 'px'; });
     var facing = S.facing;
     setText(day.roomLabel, t.roomButton(facing >= 0));
     if (facing < 0) {
@@ -1502,6 +1554,8 @@
       setText(day.direction, t.qiblaRelative(rel));
       setText(day.qHint, t.facingLine(facing));
     }
+    // One line, or it pushes the hint onto the button.
+    fit(day.direction, 24, 20, 400 - 2 * 32, '400 Xpx Alexandria');
   }
 
   function dayKey(k) {
@@ -2221,6 +2275,10 @@
       [n[4], m.maghrib, 0, 0], [n[5], m.isha, 1, 0], [n[0], m.fajrNext, 0, 2],
       [t.day('half'), m.half, 0, 1], [t.day('lastThird'), m.lastThird, 1, 1]
     ].filter(function (k) { return !(m.brief && k[3] === 1 && k[1] <= m.isha); });
+    // On short summer nights the evening crowds the band's end: the last Fajr and Isha take their places first, and Maghrib,
+    // which has the free afternoon beside it, goes round them. There a tick may pass close by a label, not its words.
+    var slack = m.brief ? 10 : 0;
+    if (slack) marks = [marks[6], marks[5], marks[0], marks[1], marks[2], marks[3], marks[4]].concat(marks.slice(7));
     var rowTop = [212, 268, 156, Y + H + 52], ticks = [];
     var nx = x(m.now), showNow = m.now >= m.fajr && m.now <= m.fajrNext;
     var nowS = t.day('nowAt', dtTm(m, m.now)), nowW = tw(g, nowS, 22, F_UI5) + 36;
@@ -2253,7 +2311,7 @@
         var k = r === 3 ? box(px - 5, Y + H, px + 5, tp) : box(px - 5, tp + 46, px + 5, bandTop);
         clear = fits(placed, b);
         for (q = 0; q < ticks.length; q++) if (hits(ticks[q], b)) clear = false;
-        for (q = 0; q < placed.length; q++) if (hits(placed[q], k)) clear = false;
+        for (q = 0; q < placed.length; q++) if (hits(placed[q], k) && k.r > placed[q].l + slack && k.l < placed[q].r - slack) clear = false;
         if (clear) { top = tp; right = rt; bx = b; tick = k; below = r === 3; break search; }
       }
       // Last resort below the band: step past whatever holds the place, joined to the tick by an elbow.
@@ -2790,6 +2848,7 @@
           // Each scheme shows behind the list as focus reaches it; Back puts the chosen one back.
           openChooser(t.themeRow(), t.themes(), S.theme, function (i) { S.theme = i; changed(false); }, showTheme);
           ch.back = function () { showTheme(S.theme); };
+          chooserSamples(SAMPLES);
         } },
       { kind: VALUE, label: t.saverRow, help: t.saverHelp, value: function () { return t.savers()[S.saver] || t.savers()[0]; }, open: chooseSaver },
       { kind: TOGGLE, label: t.saverTimeRow, help: t.saverTimeHelp, on: function () { return S.saverTime; },
@@ -2811,9 +2870,10 @@
       changed(false);
       if (i !== SAVER.MUSHAF && i !== SAVER.REVELATION) return;
       setTimeout(function () {
-        var at = verseAt(), names = [t.saverResume(at[0], at[1])];
-        for (var s = 1; s <= Q.SURAHS; s++) names.push(t.surahChoice(s));
-        openChooser(t.saverStart(), names, 0, function (k) { if (k) { saveVerse(k, 1); refreshSettings(); } });
+        var at = verseAt(), order = [];
+        for (var s = 1; s <= Q.SURAHS; s++) order.push(i === SAVER.REVELATION ? Q.REVELATION[s - 1] : s);
+        openChooser(t.saverStart(), [t.saverResume(at[0], at[1])].concat(order.map(function (n) { return t.surahChoice(n); })), 0,
+          function (k) { if (k) { saveVerse(order[k - 1], 1); refreshSettings(); } });
       }, 0);
     });
   }
@@ -3188,6 +3248,7 @@
       if (i < items.length) {
         setText(e._txt, items[i]);
         e.style.display = '';
+        if (e._smp) e._smp.style.display = 'none';
         e.classList.toggle('chosen', switches ? !!switches[i] : i === selected);
       } else e.style.display = 'none';
     }
@@ -3207,6 +3268,17 @@
     ch.on = true;
     ch.scrim.classList.add('on');
     focus(ch.items[Math.max(0, selected)]);
+  }
+
+  /** A sample before each item: a disc in its first colour, ringed in gold, with its second inside. */
+  function chooserSamples(list) {
+    list.forEach(function (c, i) {
+      var e = ch.items[i];
+      if (!e._smp) { e._smp = el('i', 'smp'); el('i', null, e._smp); e.insertBefore(e._smp, e.firstChild); }
+      e._smp.style.display = '';
+      e._smp.style.background = c[0];
+      e._smp.firstChild.style.background = c[1];
+    });
   }
 
   function chooserFocused(i) {
@@ -3777,7 +3849,20 @@
     // real time (with the moved clock it drifted every second).
     var realMs = nowMs;
     nowMs += home.shift;
-    var minute = Math.floor(nowMs / 60000), d = dream.day;
+    var minute = Math.floor(nowMs / 60000), d = dream.day, wrong = !Time.valid;
+    // No prayer times from a clock that isn't set: what is wrong instead.
+    if (wrong !== !!dream.wrong) {
+      dream.wrong = wrong;
+      dream.minute = -1;
+      dream.clock.style.display = dream.date.style.display = wrong ? 'none' : '';
+      dream.group.classList.toggle('wrong', wrong);
+    }
+    if (wrong) {
+      dream.fast.style.display = 'none';
+      setText(dream.next, t.clockWrongTitle());
+      setText(dream.left, t.clockWrongBody());
+      return renderDreamRadio(realMs, d);
+    }
     var arrived = d && Text.secondsUntil(d.nextTime, nowMs) === 0;
     if (!d || arrived || minute !== dream.minute) {
       dream.minute = minute;
@@ -3788,13 +3873,21 @@
       // The evening before a fast until its Fajr: its name and suhoor's end.
       var fast = fastUpcoming(d, nowMs);
       setText(dream.fname, fast ? t.fastHome(fast.kind, fast.day, fastWeekday(d, fast), fast.tomorrow) : '');
-      if (fast) setIcon(dream.ficon, FAST_ICONS[fast.kind]);
+      if (fast) {
+        setIcon(dream.ficon, FAST_ICONS[fast.kind]);
+        // Inside the arch's sides, beside its icon, on one line.
+        fit(dream.fname, 22, 17, 440 - 2 * 20 - 34, '400 Xpx Alexandria');
+      }
       setText(dream.fsuhoor, fast ? t.suhoorEnds(clockText(d.suhoorEnd)) : '');
       dream.fast.style.display = fast ? '' : 'none';
       dream.fast.parentNode.classList.toggle('fast', !!fast);
     }
     var secs = Text.secondsUntil(d.nextTime, nowMs);
     setText(dream.left, t.inMinutes(Math.floor((secs + 59) / 60), Text.durationUp(secs)));
+    renderDreamRadio(realMs, d);
+  }
+  /** The radio's line, the black screen that comes with it, and the move to another spot or verse. */
+  function renderDreamRadio(realMs, d) {
     var on = Radio.wanted;
     dream.radio.style.display = on ? '' : 'none';
     if (on) setText(dream.rtext, t.station(station()) + t.sep() + t.radioStatus(Radio.state));
@@ -3805,7 +3898,7 @@
       dream.group.style.visibility = due ? 'hidden' : '';
     }
     setBarsLive(dream.bars, on && !due && Radio.state === Radio.PLAYING);
-    if (verse.on) return verseTick(realMs, due, d);
+    if (verse.on) return verseTick(realMs, due, d || dayAt(realMs + home.shift));
     if (!due && realMs - dream.lastDrift >= DRIFT_MS) drift();
   }
 
@@ -3820,7 +3913,7 @@
    * verse of the day a new one every minute, so nothing burns in. at is when it came up (0 while none is, or one
    * fades), keep how long it stays, darkAt when the screen went black (that time doesn't count).
    */
-  var verse = { on: false, at: 0, keep: 0, darkAt: 0, gen: 0, surah: 1, ayah: 1 };
+  var verse = { on: false, at: 0, keep: 0, darkAt: 0, gen: 0, surah: 1, ayah: 1, turned: 0, up: false };
   var VERSE_H = 1080 - 2 * 56, VERSE_SIZES = [76, 68, 60, 54, 48, 43, 39, 35, 31], DAILY_ROOM = 160;
   /** A reading time: this long to begin with and this much a word, between these ends. */
   var READ_START_MS = 6000, READ_WORD_MS = 500, READ_MIN_MS = 20000, READ_MAX_MS = 120000;
@@ -3863,11 +3956,17 @@
       var v = verseAt();
       verse.surah = v[0];
       verse.ayah = v[1];
+      verse.turned = 0;
+      verse.up = true;
       dream.minute = -1;
       showVerse();
     });
   }
   function versesDown() {
+    // The verses go on from here next time; their text is dropped (1.4 MB).
+    if (verse.up && S.saver !== SAVER.DAY) saveVerse(verse.surah, verse.ayah);
+    verse.up = false;
+    Q.drop();
     verse.on = false;
     verse.gen++;
     clearTimeout(verse.timer);
@@ -3887,7 +3986,19 @@
     });
   }
 
-  /** The verse as large as fits, in a spot of its own; in an order, saved to go on from. */
+  /** Lines of even length, so no word is left alone on the last: the narrowest width that keeps the height. */
+  function balance(e) {
+    e.style.width = '';
+    var h = e.offsetHeight, hi = e.offsetWidth, lo = Math.floor(hi / 2);
+    if (!h) return;
+    while (hi - lo > 8) {
+      var mid = (hi + lo) >> 1;
+      e.style.width = mid + 'px';
+      if (e.offsetHeight > h || e.scrollWidth > mid + 1) lo = mid; else hi = mid;
+    }
+    e.style.width = hi + 'px';
+  }
+  /** The verse as large as fits, in a spot of its own. */
   function showVerse() {
     var daily = S.saver === SAVER.DAY;
     if (daily) {
@@ -3898,7 +4009,9 @@
     var v = Q.get(verse.surah, verse.ayah);
     verse.surah = v.surah;
     verse.ayah = v.ayah;
-    if (!daily) saveVerse(v.surah, v.ayah);
+    // Kept every few verses and at the end, not at each: the TV's flash is written for it.
+    if (!daily && ++verse.turned % 10 === 0) saveVerse(v.surah, v.ayah);
+    verse.arabic.style.width = '';
     setQuran(verse.basmala, v.basmala || '');
     verse.basmala.style.display = v.basmala ? '' : 'none';
     setQuran(verse.arabic, v.arabic);
@@ -3910,6 +4023,7 @@
       verse.basmala.style.fontSize = Math.round(VERSE_SIZES[i] * 0.55) + 'px';
       if (verse.el.offsetHeight <= room) break;
     }
+    balance(verse.arabic);
     var x = 96 + Math.random() * Math.max(0, 1920 - 192 - verse.el.offsetWidth);
     var y = 56 + Math.random() * Math.max(0, VERSE_H - verse.el.offsetHeight);
     verse.el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
@@ -3946,7 +4060,14 @@
   /** Under the verse: the time and the next prayer, and a coming fast (Settings turns them off). */
   function verseLines(nowMs, d) {
     verse.rule.style.display = verse.foot.style.display = S.saverTime ? '' : 'none';
-    setText(verse.foot, clockText(nowMs + home.shift) + t.sep() + names(d)[d.nextIndex] + ' ' + clockText(d.nextTime));
+    if (!Time.valid) {
+      setText(verse.foot, t.clockWrongTitle());
+      setText(verse.fast, '');
+      return;
+    }
+    var left = Math.ceil(Text.secondsUntil(d.nextTime, nowMs + home.shift) / 60);
+    setText(verse.foot, clockText(nowMs + home.shift) + t.sep() + names(d)[d.nextIndex] + ' ' + clockText(d.nextTime) + (t.ar ? ' ' : ', ') +
+      t.inMinutes(left, Text.duration(left * 60, false)));
     var fast = S.saverTime ? fastUpcoming(d, nowMs + home.shift) : null;
     setText(verse.fast, fast ? t.fastHome(fast.kind, fast.day, fastWeekday(d, fast), fast.tomorrow) + t.sep() + t.suhoorEnds(clockText(fast.suhoor)) : '');
     verse.fast.style.display = fast ? '' : 'none';
@@ -4022,6 +4143,7 @@
         home.arch.sub2.style.display = 'none';
         home.lastMinute = -1;
       }
+      if (dream.on) renderDream(nowMs);
       return;
     }
     if (Time.badSince) {

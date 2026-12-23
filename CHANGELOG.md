@@ -20,7 +20,7 @@ Afnon for Android itself.
   Canada. Where Isha or Maghrib comes after midnight in summer, Home counts down to it.
 - Settings → Display: **screen and text size** (offered once on the first start), **seven colour schemes**, and what the
   **dim screen** shows: the next prayer, or the Quran's verses (Tanzil's text) in order, in order of revelation, or one a day.
-- **Bahasa Indonesia** (What's new, the hadith and the day in detail stay in English).
+- **Bahasa Indonesia** (What's new and the hadith stay in English).
 - Oman's Quran radio.
 - **A GitHub edition** (`tools/build-dev.js`, `dev/boot.js`) for TVs in Developer Mode: the same app, with stable and test
   versions in Settings, updates from GitHub and a log. The store's package holds none of it.
@@ -49,6 +49,9 @@ Afnon for Android itself.
   - Switches have an outline when off, and at night; the current window on the day in detail has an edge at night; night's
     gold and the dim screen's small text are a little brighter.
   - Lists longer than eight rows show the position. The radio card is lit only while the radio is on.
+- From Afnon LG 1.6.0: a ° or + keeps its side of the number in Arabic, each colour scheme has a sample in its list, the
+  focus ring shows on plaster cards, buttons' rings no longer touch, night's dim screen is clearer, the verses' lines are
+  even and their text leaves memory afterwards, and the dim screen says when the TV's clock isn't set.
 
 ## [1.0.1] - 2026-10-31
 

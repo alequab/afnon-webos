@@ -52,6 +52,9 @@
     try { x.send(); } catch (e) { done(null); }
   }
 
+  /** Lets the text go until it is asked for again. */
+  function drop() { surahs = null; }
+
   /**
    * One ayah: { surah, ayah, basmala, arabic }. Tanzil writes the basmala before each surah's first ayah (it is ayah 1
    * of Al-Fatihah; At-Tawbah has none): there it is shown above the ayah, else null.
@@ -81,5 +84,5 @@
     return [REVELATION[(REVELATION.indexOf(surah) + 1) % SURAHS], 1];
   }
 
-  root.AfnonQuran = { load: load, get: get, ofDay: ofDay, next: next, SURAHS: SURAHS, first: REVELATION[0], parse: parse };
+  root.AfnonQuran = { load: load, get: get, ofDay: ofDay, next: next, SURAHS: SURAHS, REVELATION: REVELATION, drop: drop, parse: parse };
 })(window);
