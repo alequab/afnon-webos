@@ -26,7 +26,7 @@
 
 **أفنون من إنشاء [egyjs](https://github.com/egyjs)**: &rlm;
 [egyjs/afnon-android-tv-launcher](https://github.com/egyjs/afnon-android-tv-launcher). التصميم والمزايا والمدن
-والنصوص كلها من أفنون الذي أنشأه egyjs، وهذا المستودع ينقلها إلى تلفازات LG بالرخصة نفسها (MIT). شكرًا لـ egyjs.
+والنصوص كلها من أفنون الذي أنشأه egyjs، وهذا المستودع ينقلها إلى تلفازات LG بالترخيص نفسه (MIT). شكرًا لـ egyjs.
 
 **أفنون LG لايت يصونه [alequab](https://github.com/alequab)**، وبإذن egyjs يحمل اسم أفنون LG. أبلغ عن أخطاء نسخة
 LG في [مستودعه](https://github.com/alequab/afnon-webos/issues)، لا في مستودع egyjs.
