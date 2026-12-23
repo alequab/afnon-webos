@@ -65,3 +65,25 @@ No accounts, ads or tracking. Afnon LG Lite is the LG version of Afnon by egyjs,
 - العربية أولًا ومعها الإنجليزية. الوضع الليلي، وشاشة خافتة أثناء الاستماع.
 
 لا حسابات ولا إعلانات ولا تتبّع. أفنون LG لايت نسخة LG من أفنون الذي أنشأه egyjs، ويصونه alequab.
+
+## For 1.0.2 (not submitted)
+
+These lines replace or join the ones above when 1.0.2 goes to LG. The package is the one `tools/release.ps1` makes. The
+screenshots, `ux-scenario.html` and its PDF still show 1.0.1.
+
+**English**
+
+- 260 cities in 49 countries, each with the calculation method its mosques use. The times are calculated on the TV,
+  without the internet. (replaces the 192 cities)
+- Reminders of voluntary fasts, with a hadith, and the days to Ramadan.
+- The day in detail: the forbidden times, chosen and necessity times, Duha, and the last third of the night.
+- Quran verses on the dim screen, seven colour schemes, and a text size for your screen.
+- Arabic first, with English and Indonesian. (replaces "Arabic first, with English")
+
+**Arabic**
+
+- ٢٦٠ مدينة في ٤٩ دولة، لكل مدينة طريقة الحساب المعتادة فيها. تُحسب المواقيت على التلفاز دون إنترنت. (بدل ١٩٢ مدينة)
+- تذكير بصيام التطوع بحديث في فضله، وعدّ الأيام إلى رمضان.
+- تفاصيل اليوم: أوقات النهي، ووقتا الاختيار والاضطرار، والضحى والثلث الآخر من الليل.
+- آيات القرآن الكريم على الشاشة الخافتة، وسبعة ألوان، وحجم للخط يناسب شاشتك.
+- العربية أولًا ومعها الإنجليزية والإندونيسية. (بدل «العربية أولًا ومعها الإنجليزية»)

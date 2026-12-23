@@ -5,6 +5,7 @@ The MIT licence in `LICENSE` covers Afnon's own code. These parts belong to othe
 | What | Where | Licence |
 |---|---|---|
 | [adhan-js](https://github.com/batoulapps/adhan-js) by Batoul Apps | `tools/npm` dependency; `tools/sync.ps1` copies its bundle into `app/js/adhan.js` and `service/adhan.js` | MIT |
+| [terser](https://github.com/terser/terser) | `tools/npm` dependency: shrinks the scripts of an update. Not in the app | BSD 2-Clause |
 | [Amiri](https://github.com/aliftype/amiri) by Khaled Hosny | `app/fonts/amiri_*.ttf` | SIL Open Font Licence 1.1 |
 | [Alexandria](https://fonts.google.com/specimen/Alexandria) by Mohamed Gaber and Julieta Ulanovsky | `app/fonts/alexandria_*.ttf` | SIL Open Font Licence 1.1 |
 | [Marcellus](https://fonts.google.com/specimen/Marcellus) by Astigmatic | `app/fonts/marcellus_regular.ttf` | SIL Open Font Licence 1.1 |

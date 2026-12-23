@@ -22,7 +22,7 @@
 
 أفنون LG لايت، أفنون على تلفاز LG من متجر LG: يوم الصلاة على شاشتك. الصلاة القادمة وعدّ تنازلي في محراب، ومواقيت اليوم دون إنترنت،
 والقبلة، والأذان في وقته، والتنبيه قبل كل صلاة، ووضعا الجمعة ورمضان، وإذاعات القرآن الكريم، والبث المباشر من مكة
-المكرمة والمدينة المنورة. العربية أولًا، ومعها الإنجليزية.
+المكرمة والمدينة المنورة. العربية أولًا، ومعها الإنجليزية والإندونيسية.
 
 **أفنون من إنشاء [egyjs](https://github.com/egyjs)**: &rlm;
 [egyjs/afnon-android-tv-launcher](https://github.com/egyjs/afnon-android-tv-launcher). التصميم والمزايا والمدن
@@ -120,7 +120,7 @@ ares-install --device lg tv.afnon.lg_1.0.2_all.ipk
 
 The prayer day on an LG TV: the next prayer and a live countdown in a mihrab arch, offline prayer times, the
 Qibla, the adhan at prayer time, reminders before each prayer, Friday and Ramadan modes, and Quran radio.
-Arabic (right to left) first, with English.
+Arabic (right to left) first, with English and Indonesian.
 
 > **Afnon was created by [egyjs](https://github.com/egyjs)**:
 > [egyjs/afnon-android-tv-launcher](https://github.com/egyjs/afnon-android-tv-launcher). The design, the
@@ -298,7 +298,7 @@ on the TV's Node 8. Everything aims to stay fast on a weak TV:
 | `app/` | The page: `index.html`, `css/afnon.css`, `js/app.js` (all screens), `js/data.js` (stations, voices), fonts and icons |
 | `service/` | The background service: schedules each next reminder and adhan with the TV's Activity Manager, shows the notices, plays the spoken lines |
 | `shared/` | `prayer.js` (cities, methods, times) and `text.js` (every string, in Arabic, English and Indonesian), used by both |
-| `tools/` | `pack.ps1`, `release.ps1` (the release and store package, with the sounds), `sync.ps1` (copies `shared/` and adhan-js into `app/` and `service/`), `fetch-adhans.ps1`, `make-voice.ps1`, `serve.js` (desktop preview on http://localhost:8719), `compare/` (checks the times against the Android app's adhan-java) |
+| `tools/` | `pack.ps1`, `release.ps1` (the store package, with the sounds), `build-dev.js` and `publish.js` (the GitHub version and its updates), `hijri-table.js` (checks the Hijri dates), `sync.ps1` (copies `shared/` and adhan-js into `app/` and `service/`), `fetch-adhans.ps1`, `make-voice.ps1`, `serve.js` (desktop preview on http://localhost:8719), `compare/` (checks the times against the Android app's adhan-java) |
 | `store.json` | The version the LG Content Store has; the store version compares its own with it once a day. `inStore` says LG has published it: the GitHub version then points there |
 | `dev/` | `boot.js`, only in the GitHub version: the update channels, updates and the log. `tools/build-dev.js` builds that version, and `tools/publish.js` publishes an update |
 
@@ -344,6 +344,5 @@ The service logs to `/tmp/afnon-lg.log` on the TV (`ares-novacom --device lg --r
   an issue.
 - Fonts: [Amiri](https://github.com/aliftype/amiri), [Alexandria](https://fonts.google.com/specimen/Alexandria)
   and [Marcellus](https://fonts.google.com/specimen/Marcellus), under the SIL Open Font Licence.
-- Built with [Claude Code](https://claude.com/claude-code).
 
 See [THIRD_PARTY.md](THIRD_PARTY.md). Released under the [MIT licence](LICENSE).
