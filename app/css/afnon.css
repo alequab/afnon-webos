@@ -40,17 +40,17 @@ html.night {
   --lapis9: #0B0A08; --lapis8: #17140F; --lapis7: #221D16; --side: #090806; --callbg: #070605;
   /* Mist #8C8679: 4.6:1 even on the radio card's raised lapis (#221D16); Afnon's #847E73 (4.9:1 on the ground,
      was #6A655C, 3.4:1) fell to 4.15:1 there. */
-  --gold: #84703F; --gold2: #93835C; --ink: #8F877A; --mist: #8C8679;
+  --gold: #927C46; --gold2: #93835C; --ink: #8F877A; --mist: #8C8679;
   --line: rgba(143,135,122,0.22); --line-faint: rgba(143,135,122,0.1); --line-mid: rgba(143,135,122,0.45);
-  --gold60: rgba(132,112,63,0.6); --gold45: rgba(132,112,63,0.45); --past: rgba(23,20,15,0.6);
-  --scrim: rgba(11,10,8,0.94); --seg-focus: rgba(11,10,8,0.3); --bell-off: rgba(106,101,92,0.4);
+  --gold60: rgba(146,124,70,0.6); --gold45: rgba(146,124,70,0.45); --past: rgba(23,20,15,0.6);
+  --scrim: rgba(11,10,8,0.94); --seg-focus: rgba(11,10,8,0.3); --bell-off: rgba(132,126,115,0.4);
   --focus-bg: #3A3022; --focus-fg: #CDB68A; --ring: #A8987A;
   --now-bg: #2A241B; --now-fg: #B0A27F;
-  --card-bg: #221D16; --card-fg: #A99C80; --card-line: rgba(132,112,63,0.5); --card-btn-line: rgba(143,135,122,0.35);
+  --card-bg: #221D16; --card-fg: #A99C80; --card-line: rgba(146,124,70,0.5); --card-btn-line: rgba(143,135,122,0.35);
   /* The card's label and secondary words at 4.6-4.8:1 on its #221D16 (were 3.5 and 2.9:1). */
   --card-lbl: #9B8752; --card-sub: #8C8679;
-  --dream-ink: #6A655C; --dream-dim: #4F4B44; --dream-next: #75684A; --dream-line: rgba(132,112,63,0.28);
-  --lattice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cg fill='none' stroke='rgba(132,112,63,0.06)' stroke-width='1.5'%3E%3Crect x='28' y='28' width='40' height='40'/%3E%3Crect x='28' y='28' width='40' height='40' transform='rotate(45 48 48)'/%3E%3Cpath d='M0 48H20M76 48H96M48 0V20M48 76V96'/%3E%3C/g%3E%3C/svg%3E");
+  --dream-ink: #6A655C; --dream-dim: #5F5A52; --dream-next: #75684A; --dream-line: rgba(146,124,70,0.28);
+  --lattice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cg fill='none' stroke='rgba(146,124,70,0.06)' stroke-width='1.5'%3E%3Crect x='28' y='28' width='40' height='40'/%3E%3Crect x='28' y='28' width='40' height='40' transform='rotate(45 48 48)'/%3E%3Cpath d='M0 48H20M76 48H96M48 0V20M48 76V96'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 /*
@@ -59,7 +59,7 @@ html.night {
  */
 html.th-emerald:not(.night) {
   --lapis9: #003C1F; --lapis8: #004B28; --lapis7: #015C32; --side: #01381D; --callbg: #023018;
-  --mist: #A7C9B2; --past: rgba(0,75,40,0.6); --scrim: rgba(0,60,31,0.92); --seg-focus: rgba(0,60,31,0.15); --bell-off: rgba(153,184,163,0.4);
+  --mist: #A7C9B2; --past: rgba(0,75,40,0.6); --scrim: rgba(0,60,31,0.92); --seg-focus: rgba(0,60,31,0.15); --bell-off: rgba(167,201,178,0.4);
   --focus-fg: #003C1F; --now-fg: #003C1F; --card-fg: #003C1F;
   --card-line: rgba(0,35,15,0.6); --card-btn-line: rgba(0,35,15,0.35); --card-sub: #025931;
   --lattice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cg fill='none' stroke='rgba(216,180,106,0.1)' stroke-width='1.5'%3E%3Crect x='28' y='28' width='40' height='40'/%3E%3Crect x='28' y='28' width='40' height='40' transform='rotate(45 48 48)'/%3E%3Cpath d='M0 48H20M76 48H96M48 0V20M48 76V96'/%3E%3C/g%3E%3C/svg%3E");
@@ -197,8 +197,7 @@ svg { display: block; overflow: visible; }
 .cell .tm { margin-top: auto; font-size: var(--cell, 34px); line-height: 1.1; white-space: nowrap; }
 /* ص/م at 20px: nothing under the 20px floor (DESIGN.md). */
 .cell .tm .m { font-size: calc(20px * var(--ts)); }
-/* Night gold (#84703F) is 3.8-4.1:1, enough for large text only: the small gold words take the night Dawn Gold
-   (#93835C, 4.9-5.3:1). */
+/* At night the small gold words take the night Dawn Gold (#93835C, 4.9-5.3:1). */
 html.night .cell.next .tag, html.night .cell.next .tm .m, html.night .preview .m { color: var(--gold2); }
 .cell.past { background: var(--past); color: var(--mist); }
 .cell.next { background: transparent; color: var(--gold); border: 3px solid var(--gold); padding: 13px 17px; }
@@ -217,7 +216,11 @@ html.night .cell.next .tag, html.night .cell.next .tm .m, html.night .preview .m
 .radio { box-sizing: border-box; width: 1064px; padding: 34px 40px 30px; border-radius: 24px; background: var(--lapis8); border: 2px solid var(--line); }
 .radio.on { border-color: var(--gold60); }
 .radio .title { font-size: calc(48px * var(--ts)); line-height: 1.15; }
-.radio .status { font-size: calc(24px * var(--ts)); color: var(--gold); }
+.radio .status { font-size: calc(24px * var(--ts)); color: var(--mist); }
+/* Lit only while it is on (the One Lamp Rule). */
+.radio .bars { color: var(--mist); }
+.radio.on .bars { color: var(--gold); }
+.radio.on .status { color: var(--ink); }
 .radio .lbl { font-size: calc(20px * var(--ts)); color: var(--mist); }
 .radio .words { margin: 0 28px; flex: 1; min-width: 0; }
 .radio .btns { margin-top: 26px; height: 68px; position: relative; }
@@ -296,7 +299,7 @@ html.night .cell.next .tag, html.night .cell.next .tm .m, html.night .preview .m
 .fdots i.on { background: var(--card-fg); border-color: var(--card-fg); }
 [dir=rtl] .fdots i + i { margin-right: 8px; }
 [dir=ltr] .fdots i + i { margin-left: 8px; }
-.frule { height: 1px; background: var(--card-btn-line); margin-top: 20px; }
+.frule { height: 2px; background: var(--card-btn-line); margin-top: 20px; }
 .fquote { margin-top: 14px; font-size: calc(22px * var(--ts)); line-height: 1.5; }
 [dir=rtl] .fquote { font-family: Amiri, serif; font-size: calc(30px * var(--ts)); }
 .fsrc { margin-top: 4px; font-size: calc(20px * var(--ts)); color: var(--card-sub); }
@@ -322,8 +325,7 @@ html.night .cell.next .tag, html.night .cell.next .tm .m, html.night .preview .m
 .dayrow.now { background: var(--now-bg); color: var(--now-fg); }
 .dayrow .nm { flex: 1; font-size: calc(32px * var(--ts)); }
 .dayrow.now .nm, .dayrow.f .nm { font-weight: 600; }
-.dayrow .st { font-size: calc(22px * var(--ts)); opacity: 0.85; margin: 0 20px; white-space: nowrap; }
-html.night .dayrow .st { opacity: 1; }
+.dayrow .st { font-size: calc(22px * var(--ts)); margin: 0 20px; white-space: nowrap; }
 .dayrow .tm { font-size: calc(40px * var(--ts)); min-width: 120px; white-space: nowrap; text-align: end; }
 [dir=rtl] .dayrow .tm { text-align: left; }
 [dir=ltr] .dayrow .tm { text-align: right; }
@@ -369,10 +371,9 @@ html.night .dayrow .st { opacity: 1; }
 .srow::after { border-radius: 26px; }
 .srow .words { flex: 1; min-width: 0; }
 .srow .lb { font-size: calc(26px * var(--ts)); font-weight: 500; line-height: 1.25; }
-.srow .hp { padding: 0.15em 0 0.3em; margin: -0.15em 0 -0.3em; font-size: calc(20px * var(--ts)); line-height: 1.35; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srow .hp { padding: 0.15em 0 0.3em; margin: -0.15em 0 -0.3em; font-size: calc(20px * var(--ts)); line-height: 1.35; color: var(--mist); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .srow .ctl { display: flex; align-items: center; flex: none; }
-/* Night's ink is already dim: at 75% the help fell to 3.45:1 (4.5 is the floor for small words). */
-html.night .srow .hp { opacity: 0.93; }
+.srow.f .hp { color: inherit; opacity: 0.85; }
 [dir=rtl] .srow .ctl { margin-right: 24px; }
 [dir=ltr] .srow .ctl { margin-left: 24px; }
 .srow .val { font-size: calc(24px * var(--ts)); white-space: nowrap; }
@@ -397,9 +398,15 @@ html.night .srow .hp { opacity: 0.93; }
 .sw i { position: absolute; top: 6px; width: 36px; height: 36px; border-radius: 18px; background: var(--mist); transition: transform 120ms cubic-bezier(.2,.8,.2,1); }
 [dir=ltr] .sw i { left: 6px; }
 [dir=rtl] .sw i { right: 6px; }
-/* On is plaster: gold means focus (DESIGN.md). */
-.sw.on { background: var(--ink); }
-.sw.on i { background: var(--lapis9); }
+/* On is the current choice's fill, as a picked segment: gold means focus (DESIGN.md). Off, and on at night, the track is
+   nearly the row's own colour: an outline shows where the knob sits in it. */
+.sw { box-shadow: inset 0 0 0 2px var(--mist); }
+.sw.on { background: var(--now-bg); box-shadow: none; }
+html.night .sw.on { box-shadow: inset 0 0 0 2px var(--mist); }
+.srow.f .sw { box-shadow: inset 0 0 0 2px var(--focus-fg); }
+.srow.f .sw.on { box-shadow: none; }
+.sw.on i { background: var(--now-fg); }
+html.night .step { box-shadow: inset 0 0 0 2px var(--mist); }
 [dir=ltr] .sw.on i { transform: translateX(40px); }
 [dir=rtl] .sw.on i { transform: translateX(-40px); }
 .srow.f .sw.on { background: var(--lapis9); }
@@ -410,6 +417,13 @@ html.night .srow .hp { opacity: 0.93; }
 .news .nhead { font-size: calc(26px * var(--ts)); font-weight: 500; line-height: 1.3; }
 .news .nhead ~ .nhead { margin-top: 28px; }
 .news .nline { font-size: calc(24px * var(--ts)); line-height: 1.4; margin-top: 10px; }
+/* Wrapped lines start under the words, not under the bullet. */
+.news .li { position: relative; }
+.news .li::before { content: '•'; position: absolute; top: 0; }
+[dir=rtl] .news .li { padding-right: 1.1em; }
+[dir=rtl] .news .li::before { right: 0; }
+[dir=ltr] .news .li { padding-left: 1.1em; }
+[dir=ltr] .news .li::before { left: 0; }
 /* The LG Content Store has a newer version: first, in gold, apart from the releases below. */
 .news .nupd { color: var(--gold); padding-bottom: 24px; margin-bottom: 28px; border-bottom: 2px solid var(--gold60); }
 .preview { box-sizing: border-box; width: 424px; height: 124px; padding: 20px 24px; border-radius: 16px; background: var(--lapis8); }
@@ -418,6 +432,10 @@ html.night .srow .hp { opacity: 0.93; }
 /* The list chooser. */
 .chooser { width: 900px; padding: 40px 48px 32px; }
 .chooser .head { font-size: calc(44px * var(--ts)); line-height: 1.2; color: var(--gold); }
+/* «3 / 12» beside a long list's title. */
+.chooser .pos { position: absolute; top: 56px; font-size: calc(22px * var(--ts)); color: var(--mist); }
+[dir=rtl] .chooser .pos { left: 48px; }
+[dir=ltr] .chooser .pos { right: 48px; }
 .chooser .view { position: relative; margin: 10px -10px 0; padding: 10px; overflow: hidden; }
 .chooser .list { position: relative; transition: transform 160ms cubic-bezier(.2,.8,.2,1); }
 .item { position: relative; height: 68px; border-radius: 14px; padding: 0 24px; display: flex; align-items: center; font-size: calc(26px * var(--ts)); margin-bottom: 6px; }
@@ -472,6 +490,8 @@ html.night .srow .hp { opacity: 0.93; }
 #now .lbl { font-size: calc(22px * var(--ts)); color: var(--mist); margin-top: 32px; }
 #now .name { font-size: 128px; line-height: 1.1; white-space: nowrap; }
 #now .when { font-size: 64px; line-height: 1.2; color: var(--gold); white-space: nowrap; }
+/* Marcellus's tails (Fajr, Maghrib) reach the digits otherwise. */
+[dir=ltr] #now .when { margin-top: 12px; }
 #now .when .m { font-size: 0.5em; }
 .callbtn { position: relative; width: 420px; height: 76px; border-radius: 38px; display: flex; align-items: center; justify-content: center; font-size: calc(28px * var(--ts)); font-weight: 500; box-sizing: border-box; }
 .callbtn::after { border-radius: 48px; }
@@ -487,8 +507,8 @@ html.night .srow .hp { opacity: 0.93; }
 .szline .hp { font-size: 20px; color: var(--mist); margin-top: 4px; }
 .szline .chs { display: flex; margin-top: 16px; }
 .szline .chs span { padding: 8px 22px; border-radius: 26px; font-size: 24px; color: var(--mist); white-space: nowrap; }
-.szline .chs span.on { background: var(--lapis7); color: var(--ink); }
-.szline.f .chs span.on { background: var(--focus-bg); color: var(--focus-fg); }
+.szline .chs span.on { background: var(--now-bg); color: var(--now-fg); }
+.szline.f .chs span.on { background: var(--focus-bg); color: var(--focus-fg); box-shadow: 0 0 0 4px var(--ring); }
 .szcard { box-sizing: border-box; width: 824px; padding: 32px 36px; border-radius: 16px; background: var(--side); border: 2px solid var(--line-faint); }
 /* Home's fasting chip on the Gregorian date's line (DESIGN.md's chip): lapis fill, a soft outline and plaster words;
    unread, a 3px gold outline and gold words until it is opened. Never a gold fill at rest: that is focus. */

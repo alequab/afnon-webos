@@ -188,6 +188,8 @@
     var eve = now >= today[MAGHRIB] ? 1 : 0;
     var h = hijriOf(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate() + eve + (S.hijri | 0));
     var weekday = (wall.getUTCDay() + eve) % 7;
+    // Whether the calendar day itself is fasted (30 Sha'ban's Maghrib is no iftar), and the next one.
+    function fasted(n) { return hijriOf(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate() + n + (S.hijri | 0)).month === 8; }
     var toRamadan = P.daysToRamadan(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate() + eve + (S.hijri | 0));
     return {
       times: times, nowIndex: latest === SUNRISE ? -1 : latest, nextIndex: next, nextTime: times[next],
@@ -197,6 +199,7 @@
       // Thursday's Maghrib to Friday's.
       friday: wall.getUTCDay() === 5 && !eve, kahf: weekday === 5, weekday: weekday,
       hijriDay: h.day, hijriMonth: h.month, hijriYear: h.year, ramadan: h.month === 8, toRamadan: toRamadan,
+      ramadanDay: fasted(0), ramadanTomorrow: fasted(1),
       qibla: P.qibla(city.lat, city.lng), wall: wall
     };
   }
@@ -401,7 +404,7 @@
     if (!marcellusDigits()) {
       if (a.head !== '') { a.head = ''; a.count.style.paddingLeft = ''; a.count.style.fontSize = ''; }
     } else {
-      var head = count.slice(0, -2);
+      var head = seconds ? count.slice(0, -2) : count;
       if (head !== a.head) {
         // Ten hours or more ("10:00:00" is 575px at 120px) would overflow the 520px arch: a little smaller until it
         // fits (Afnon's TCL fix). Measured with the minutes and seconds as zeros, the widest digit in Marcellus, so
@@ -409,8 +412,11 @@
         var px = hours ? 120 : 150, zeros = textWidth(count.replace(/[0-9]{2}:[0-9]{2}$/, '00:00'), px);
         if (zeros > 500) px = Math.floor(px * 500 / zeros);
         a.count.style.fontSize = px === (hours ? 120 : 150) ? '' : px + 'px';
-        var w = textWidth(head, px) + textWidth('0123456789', px) / 5;
-        a.count.style.paddingLeft = Math.max(0, Math.round((520 - w) / 2)) + 'px';
+        // Without seconds nothing moves, so its own width centres it (10:00 is much wider than the average); with them,
+        // room is kept for two zeros at the end.
+        var w = seconds ? textWidth(head, px) + textWidth('0123456789', px) / 5 : textWidth(count, px);
+        var most = seconds ? textWidth(head + '00', px) : w;
+        a.count.style.paddingLeft = Math.max(0, Math.round(Math.min((520 - w) / 2, 520 - most - 1))) + 'px';
         // Until the font has loaded, the width is the fallback's: measure again next second.
         a.head = document.fonts && document.fonts.status !== 'loaded' ? null : head;
       }
@@ -921,7 +927,6 @@
     var r = home.radio = place(el('div', 'radio', parent), 760, 482);
     var top = el('div', 'row', r);
     home.bars = bars(top, 5, 72, 64);
-    home.bars.style.color = 'var(--gold)';
     var words = el('div', 'words col', top);
     el('div', 'lbl caps', words, t.radio());
     home.rTitle = el('div', 'title dispb nowrap', words);
@@ -1075,7 +1080,7 @@
     var fast = home.fast = fastUpcoming(day, now);
     var chip = home.fastChip;
     if (fast) {
-      setText(home.fastChipText, t.fastHome(fast.kind, fast.day, fast.weekday, fast.tomorrow));
+      setText(home.fastChipText, t.fastHome(fast.kind, fast.day, fastWeekday(day, fast), fast.tomorrow));
       setIcon(home.fastChipIcon, FAST_ICONS[fast.kind]);
       chip.classList.toggle('unread', S.fastOpened !== fast.key);
     }
@@ -1092,7 +1097,10 @@
     if (day.kahf) sub2 = t.kahf();
     else if (day.toRamadan > 0) sub2 = t.ramadanIn(day.toRamadan);
     if (day.ramadan) {
-      sub2 = t.suhoorEnds(clockText(day.suhoorEnd));
+      // At night, tonight's suhoor; by day Friday keeps Al-Kahf, and the suhoor is tomorrow's: none on the last day.
+      var fasting = now >= day.times[FAJR] && now < day.times[MAGHRIB], until = clockText(day.suhoorEnd);
+      if (!fasting) sub2 = t.suhoorEnds(until);
+      else if (!day.kahf) sub2 = day.ramadanTomorrow ? t.suhoorTomorrow(until) : '';
       if (day.nextIndex === MAGHRIB) {
         label = t.iftarIn();
         name = t.iftar();
@@ -1108,8 +1116,9 @@
     for (var i = 0; i < 6; i++) {
       var c = home.cells[i];
       var tag = i === day.nowIndex ? t.nowTag() : (i === day.nextIndex ? t.nextTag() : '');
-      if (day.ramadan && i === FAJR) tag = t.suhoorTag();
-      if (day.ramadan && i === MAGHRIB) tag = t.iftarTag();
+      // After Isha the Fajr shown is tomorrow's; the Maghrib is always today's.
+      if (i === FAJR && (day.times[i] > day.times[MAGHRIB] ? day.ramadanTomorrow : day.ramadanDay)) tag = t.suhoorTag();
+      if (day.ramadanDay && i === MAGHRIB) tag = t.iftarTag();
       var past = i !== day.nextIndex && day.times[i] <= now;
       var cls = i === day.nowIndex ? 'now' : i === day.nextIndex ? 'next' : past ? 'past' : '';
       if (c.cls !== cls) { c.cls = cls; c.el.className = 'cell ' + cls; }
@@ -1189,7 +1198,7 @@
     card.style.bottom = '56px';
     el('div', 'lbl caps', card, t.apLabel());
     var left = Text.secondsUntil(day.nextTime, now);
-    el('div', 'title dispb', card, t.apTitle(n[day.nextIndex], Math.floor((left + 59) / 60), Text.duration(left, false)));
+    el('div', 'title dispb', card, t.apTitle(n[day.nextIndex], Math.floor((left + 59) / 60), Text.durationUp(left)));
     el('div', 'sub', card, t.apSub(clockText(day.nextTime)));
     var btns = el('div', 'btns', card);
     var ok = el('div', 't cbtn fill', btns, t.apOk());
@@ -1232,6 +1241,9 @@
     return f;
   }
 
+  /** The fast's weekday for Text.fastHome: none once the Hijri date shown beside it has turned to that day. */
+  function fastWeekday(d, f) { return d.weekday === f.weekday ? null : f.weekday; }
+
   var FAST_CARD_MS = 20000, QUIET_CARD_MS = 8000, PINNED_CARD_MS = 120000;
   /** Each kind's icon (Fasts.icon): the full moon, the Kaaba, Arafah's hill, the moon, and a calendar for Mon/Thu. */
   var FAST_ICONS = ['fullmoon', 'kaaba', 'mountain', 'moon', 'moon', 'moon', 'calendar', 'calendar'];
@@ -1258,7 +1270,7 @@
     // One wording with Home's chip; English keeps its short title while the fast is tomorrow (the weekday would wrap
     // it, and the last row names it anyway).
     el('div', 'title dispb', words, quiet || (!t.ar && f.tomorrow) ? t.fastTitle(kind, f.day)
-      : t.fastHome(kind, f.day, f.weekday, f.tomorrow));
+      : t.fastHome(kind, f.day, null, f.tomorrow));
     var detail = t.fastDetail(kind, f.day);
     if (detail) el('div', 'sub', words, detail);
     var dots = P.fastDots(kind, f.day);
@@ -1448,7 +1460,7 @@
     renderCountdown(day.arch, day.d, now, false);
     for (var i = 0; i < 6; i++) {
       var r = day.rows[i], s = r.state;
-      setText(r.st, s === 1 ? t.rowNow() : s === 0 ? t.passed(i === SUNRISE) : t.in(Text.duration(Text.secondsUntil(day.d.times[i], now), false)));
+      setText(r.st, s === 1 ? t.rowNow() : s === 0 ? t.passed(i === SUNRISE) : t.in(Text.durationUp(Text.secondsUntil(day.d.times[i], now))));
     }
   }
 
@@ -1471,11 +1483,11 @@
       setTime(r.tm, d.times[i]);
       paintBell(i);
     }
-    setText(day.degrees, t.d(Math.round(d.qibla) + '°'));
     var facing = S.facing;
     setText(day.roomLabel, t.roomButton(facing >= 0));
     if (facing < 0) {
       // Room direction unknown: north-up, as in the design.
+      setText(day.degrees, t.d(Math.round(d.qibla) + '°'));
       setDial(day.dial, d.qibla, null);
       setText(day.northLabel, t.north());
       setText(day.direction, t.qiblaDirection(d.qibla));
@@ -1483,6 +1495,8 @@
     } else {
       // The top of the dial is the TV, so the needle points the way to turn from the sofa.
       var rel = (((d.qibla - facing) % 360) + 360) % 360;
+      // How far to turn from the TV, as the needle and the words say; not the compass bearing.
+      setText(day.degrees, t.d(Math.round(Math.min(rel, 360 - rel)) + '°'));
       setDial(day.dial, rel, (360 - facing) % 360);
       setText(day.northLabel, t.tvMarker());
       setText(day.direction, t.qiblaRelative(rel));
@@ -1860,7 +1874,8 @@
     function v(n) { return cs.getPropertyValue(n).trim(); }
     DT_C = {
       key: key, l950: v('--side'), l900: v('--lapis9'), l800: v('--lapis8'), l700: v('--lapis7'), l800_60: v('--past'),
-      ink: v('--ink'), mist: v('--mist'), gold: v('--gold'), line: v('--line'), cur: v('--now-bg'), curText: v('--now-fg')
+      ink: v('--ink'), mist: v('--mist'), gold: v('--gold'), line: v('--line'), cur: v('--now-bg'), curText: v('--now-fg'),
+      focus: v('--focus-bg'), focusText: v('--focus-fg'), ring: v('--ring')
     };
     DT_C.hatch = dtHatch(10, DT_C.l950, dtAlpha(DT_C.mist, 0.75), 3.2);
     DT_C.hatchSoft = dtHatch(13, null, dtAlpha(DT_C.mist, 0.42), 2);
@@ -2021,6 +2036,12 @@
     g.restore();
   }
 
+  /** At night the current window's dim fill is close to its neighbours': a line along both its edges marks it. */
+  function nightEdges(g, cv, a, b, R, rw) {
+    if (!S.night) return;
+    strokeCurve(g, cv, a, b, R + rw / 2 - 1.5, 3, DT_C.ink);
+    strokeCurve(g, cv, a, b, R - rw / 2 + 1.5, 3, DT_C.ink);
+  }
   /** The windows along a curve: fills, the focused one in gold, the sun's times hatched, the soft track inside. */
   function ring(g, m, cv, R, rw, focused) {
     var c = DT_C, ci = dtCurrentMain(m), cur = ci >= 0 ? m.main[ci] : null;
@@ -2028,13 +2049,14 @@
       if (w.kind === W_STRICT) return;
       var gp = Math.max(0.6, (w.b - w.a) * 0.004);
       if (w === focused && !w.isStrict()) {
-        strokeCurve(g, cv, w.a - 1, w.b + 1, R, rw + 22, c.ink);
+        strokeCurve(g, cv, w.a - 1, w.b + 1, R, rw + 22, c.ring);
         strokeCurve(g, cv, w.a, w.b, R, rw + 14, c.l900);
-        strokeCurve(g, cv, w.a + gp, w.b - gp, R, rw, c.gold);
+        strokeCurve(g, cv, w.a + gp, w.b - gp, R, rw, c.focus);
         return;
       }
       var col = w === cur ? c.cur : w.kind === W_FREE ? c.l800_60 : w.kind === W_NEED ? c.l800 : c.l700;
       strokeCurve(g, cv, w.a + gp, w.b - gp, R, rw, col);
+      if (w === cur) nightEdges(g, cv, w.a + gp, w.b - gp, R, rw);
       if (w.kind === W_NEED && w !== cur) {
         strokeCurve(g, cv, w.a + gp, w.b - gp, R + rw / 2 - 1, 2, c.mist, true);
         strokeCurve(g, cv, w.a + gp, w.b - gp, R - rw / 2 + 1, 2, c.mist, true);
@@ -2051,9 +2073,9 @@
     m.main.forEach(function (w) {
       if (!w.isStrict()) return;
       if (w === focused) {
-        strokeCurve(g, cv, w.a - 2, w.b + 2, R, rw + 48, c.ink);
+        strokeCurve(g, cv, w.a - 2, w.b + 2, R, rw + 48, c.ring);
         strokeCurve(g, cv, w.a - 1, w.b + 1, R, rw + 40, c.l900);
-        strokeCurve(g, cv, w.a, w.b, R, rw + 32, c.gold);
+        strokeCurve(g, cv, w.a, w.b, R, rw + 32, c.focus);
       } else {
         strokeCurve(g, cv, w.a, w.b, R, rw + 34, dtAlpha(c.mist, 0.94));
         strokeCurve(g, cv, w.a, w.b, R, rw + 30, c.hatch);
@@ -2167,19 +2189,20 @@
     m.main.forEach(function (w) {
       if (w.kind === W_STRICT) return;
       var x1 = x(w.b), x2 = x(w.a), foc = w === f && !w.isStrict();
-      var col = foc ? c.gold : w === cur ? c.cur : w.kind === W_FREE ? c.l800_60 : w.kind === W_NEED ? c.l800 : c.l700;
+      var col = foc ? c.focus : w === cur ? c.cur : w.kind === W_FREE ? c.l800_60 : w.kind === W_NEED ? c.l800 : c.l700;
       rect(g, x1 + 1.5, Y, x2 - 1.5, Y + H, 8, col);
       if (w.kind === W_NEED && !foc && w !== cur) outline(g, x1 + 2.5, Y + 1, x2 - 2.5, Y + H - 1, 8, c.mist, 2, true);
       if (w.kind === W_FREE && !foc && w !== cur) outline(g, x1 + 2.5, Y + 1, x2 - 2.5, Y + H - 1, 8, c.line, 2, false);
       if (w.a === m.nextStart && !foc) outline(g, x1 + 3, Y + 1.5, x2 - 3, Y + H - 1.5, 7, c.gold, 3, false);
-      if (foc) outline(g, x1 - 8.5, Y - 10, x2 + 8.5, Y + H + 10, 14, c.ink, 4, false);
+      if (S.night && w === cur && !foc) outline(g, x1 + 3, Y + 1.5, x2 - 3, Y + H - 1.5, 7, c.ink, 3, false);
+      if (foc) outline(g, x1 - 8.5, Y - 10, x2 + 8.5, Y + H + 10, 14, c.ring, 4, false);
     });
     m.main.forEach(function (w) {
       if (!w.isStrict()) return;
       var x1 = x(w.b), x2 = Math.max(x(w.a), x1 + 12);
       if (w === f) {
-        rect(g, x1, Y - 14, x2, Y + H + 14, 4, c.gold);
-        outline(g, x1 - 8, Y - 22, x2 + 8, Y + H + 22, 8, c.ink, 4, false);
+        rect(g, x1, Y - 14, x2, Y + H + 14, 4, c.focus);
+        outline(g, x1 - 8, Y - 22, x2 + 8, Y + H + 22, 8, c.ring, 4, false);
       } else {
         hatchRect(g, x1, Y - 14, x2, Y + H + 14, 4, false);
         outline(g, x1, Y - 14, x2, Y + H + 14, 4, dtAlpha(c.mist, 0.9), 2, false);
@@ -2275,14 +2298,14 @@
       if (s.indexOf('s.') === 0 || tw(g, s, 24, F_UI4) + 24 >= x2 - x1) return;
       var foc = w === f && !w.isStrict(), bold = foc || w === cur, cx = (x1 + x2) / 2, sw = tw(g, s, 24, bold ? F_UI6 : F_UI4);
       if (showNow && Math.abs(nx - cx) < sw / 2 + 12) {
-        var ground = foc ? c.gold : w === cur ? c.cur : w.kind === W_NEED ? c.l800 : c.l700;
+        var ground = foc ? c.focus : w === cur ? c.cur : w.kind === W_NEED ? c.l800 : c.l700;
         if (w.kind === W_FREE && !foc && w !== cur) {
           rect(g, cx - sw / 2 - 10, Y + H / 2 - 20, cx + sw / 2 + 10, Y + H / 2 + 20, 8, c.l950);
           ground = c.l800_60;
         }
         rect(g, cx - sw / 2 - 10, Y + H / 2 - 20, cx + sw / 2 + 10, Y + H / 2 + 20, 8, ground);
       }
-      var ink = foc ? c.l900 : w === cur ? c.curText : w.kind === W_NEED ? c.mist : c.ink;
+      var ink = foc ? c.focusText : w === cur ? c.curText : w.kind === W_NEED ? c.mist : c.ink;
       txt(g, s, cx, Y + H / 2 + 9, 24, bold ? F_UI6 : F_UI4, ink, 'C');
     });
     // Callouts for the three short windows
@@ -2293,8 +2316,8 @@
       txt(g, dtRange(m, w.a, w.b), end ? 1824 : cx, 650, 22, F_UI4, c.mist, end ? 'R' : 'C');
     });
     if (showNow) {
-      rect(g, pc - nowW / 2, 500, pc + nowW / 2, 544, 22, c.ink);
-      txt(g, nowS, pc, 530, 22, F_UI5, c.l900, 'C');
+      rect(g, pc - nowW / 2, 500, pc + nowW / 2, 544, 22, c.cur);
+      txt(g, nowS, pc, 530, 22, F_UI5, c.curText, 'C');
     }
     // The window now (or the one picked) and, at the panel's end, the forbidden time now or next.
     var p = f || cur || m.main[0];
@@ -2322,7 +2345,7 @@
     // The windows that need a word say it on the ring itself, so no legend is needed.
     m.main.forEach(function (w) {
       if (w.kind !== W_NEED && w.kind !== W_FREE) return;
-      var ink = w === f ? c.l900 : w === cur ? c.curText : w.kind === W_NEED ? c.mist : c.ink;
+      var ink = w === f ? c.focusText : w === cur ? c.curText : w.kind === W_NEED ? c.mist : c.ink;
       // The now dot keeps its place: the word takes the longer stretch of its window on either side of it.
       var at = w;
       if (w.has(m.now)) {
@@ -2470,6 +2493,7 @@
       }
       var col = cur ? c.cur : w.kind === W_FREE ? c.l800_60 : w.kind === W_NEED ? c.l800 : c.l700;
       strokeCurve(g, cv, a + gap, b - gap, R, RW, col);
+      if (cur) nightEdges(g, cv, a + gap, b - gap, R, RW);
       if (w.kind === W_NEED && !cur) {
         strokeCurve(g, cv, a + gap, b - gap, R + RW / 2 - 1, 2, c.mist, true);
         strokeCurve(g, cv, a + gap, b - gap, R - RW / 2 + 1, 2, c.mist, true);
@@ -2581,6 +2605,11 @@
     rows.forEach(function (r, i) {
       rowIn(i);
       swatch(g, r[0], 1660, yy + 31, 44, 26);
+      // The window it is now, as its arc is drawn.
+      if (r[4] && r[0] === W_PRAYER) {
+        rect(g, 1616, yy + 18, 1660, yy + 44, 6, c.cur);
+        if (S.night) outline(g, 1616, yy + 18, 1660, yy + 44, 6, c.ink, 2, false);
+      }
       txt(g, r[1], 1600, yy + 41, 28, F_UI5, c.ink, 'R');
       // The reason keeps clear of the times: smaller (to the 20px floor), then on two lines.
       var why = r[2], whyRoom = 1200 - 260 - tw(g, r[3], 26, F_UI4) - 40, sz = 24;
@@ -2588,7 +2617,7 @@
       if (tw(g, why, sz, F_UI4) <= whyRoom) txt(g, why, 1200, yy + 40, sz, F_UI4, c.mist, 'R');
       else para(g, why, 1200, yy + 6, whyRoom, 20, F_UI4, c.mist);
       txt(g, r[3], 260, yy + 40, 26, F_UI4, r[4] ? c.ink : c.mist, 'L');
-      line(g, 260, yy + 62, 1660, yy + 62, dtAlpha(c.ink, 0.08), 2, false);
+      line(g, 260, yy + 62, 1660, yy + 62, S.night ? c.line : dtAlpha(c.ink, 0.08), 2, false);
       yy += 62;
     });
     g.restore();
@@ -2606,15 +2635,15 @@
     m.pages.forEach(function (pg, i) {
       var l = right - ws[i], sel = i === dt.page, tx = right - 24;
       if (sel) {
-        rect(g, l, 916, right, 968, 26, c.gold);
-        outline(g, l - 7, 909, right + 7, 975, 33, c.ink, 4, false);
+        rect(g, l, 916, right, 968, 26, c.focus);
+        outline(g, l - 7, 909, right + 7, 975, 33, c.ring, 4, false);
       }
       if (i === m.nowPage) {
-        g.fillStyle = sel ? c.l900 : c.ink;
+        g.fillStyle = sel ? c.focusText : c.ink;
         g.beginPath(); g.arc(X(tx - 5), 942, 5, 0, Math.PI * 2); g.fill();
         tx -= 20;
       }
-      txt(g, pg.tab, tx, 950, 24, sel ? F_UI5 : F_UI4, sel ? c.l900 : c.mist, 'R');
+      txt(g, pg.tab, tx, 950, 24, sel ? F_UI5 : F_UI4, sel ? c.focusText : c.mist, 'R');
       right = l - 12;
     });
   }
@@ -2683,7 +2712,7 @@
         setAmount: function (n) { S.hijri = n; changed(false); } },
       { kind: VALUE, label: t.roomRow, help: t.roomHelp,
         value: function () { return S.facing < 0 ? t.notSet() : t.bearingLabel(S.facing); },
-        open: function () { openDay(true); } }
+        opens: true, open: function () { openDay(true); } }
     ];
     if (s === REMIND_S) return [
       { kind: VALUE, label: t.remind, help: t.remindHelp,
@@ -2744,7 +2773,7 @@
           var n = screenInches();
           return t.inches(n, n === SCREENS[SCREENS.length - 1]) + t.sep() + t.meters(S.distance) + t.sep() + t.textSizes()[idx(TEXT_STEPS, S.textSize, 0)];
         },
-        open: openSize },
+        opens: true, open: openSize },
       { kind: SEG, label: t.language, help: t.languageHelp, segs: t.languages,
         selected: function () { return idx(LOCALES, S.locale, 0); },
         select: function (i) { S.locale = LOCALES[i]; relaunch(); } },
@@ -2913,7 +2942,7 @@
     }
     r.ctl = c;
     b._focus = function () {
-      setHints(set.hints, [t.hintMove(), r.kind === VALUE ? t.hintChoose() : r.kind === TOGGLE ? t.hintSwitch() : t.hintEdit(),
+      setHints(set.hints, [t.hintMove(), r.kind === VALUE ? (r.opens ? t.hintOpen() : t.hintChoose()) : r.kind === TOGGLE ? t.hintSwitch() : t.hintEdit(),
         t.hintBackMenu()]);
     };
     b._ok = function () { rowAction(r); };
@@ -3021,7 +3050,7 @@
     var list = set.newsList = el('div', null, page);
     t.news().forEach(function (group) {
       el('div', 'nhead gold', list, t.newsVersion(group[0]));
-      for (var i = 1; i < group.length; i++) el('div', 'nline', list, '•  ' + t.d(group[i]));
+      for (var i = 1; i < group.length; i++) el('div', 'nline li', list, t.d(group[i]));
     });
     page._focus = function () {
       setHints(set.hints, updateReady() ? [t.hintOk(t.lgStore()), t.hintMove(), t.hintBackMenu()]
@@ -3124,6 +3153,8 @@
     ch.scrim = el('div', 'scrim', stage);
     var box = ch.box = el('div', 'box chooser', ch.scrim);
     ch.head = el('div', 'head dispb', box);
+    ch.pos = el('div', 'pos', box);
+    ch.pos.dir = 'ltr';
     ch.view = el('div', 'view', box);
     ch.list = el('div', 'list', ch.view);
     ch.hints = el('div', 'hints', box);
@@ -3161,6 +3192,8 @@
       } else e.style.display = 'none';
     }
     ch.count = items.length;
+    // More rows than show: where the focus is among them, or the list looks complete at its eighth row.
+    ch.pos.style.display = items.length > 8 ? '' : 'none';
     var viewH = Math.min(items.length, 8) * 74 - 6;
     ch.viewH = viewH;
     ch.view.style.height = viewH + 'px';
@@ -3178,6 +3211,7 @@
 
   function chooserFocused(i) {
     ch.index = i;
+    if (ch.count > 8) setText(ch.pos, t.d((i + 1) + ' / ' + ch.count));
     var top = i * 74, s = ch.scroll;
     if (top < s) s = top;
     if (top + 68 > s + ch.viewH) s = top + 68 - ch.viewH;
@@ -3753,14 +3787,14 @@
       setText(dream.next, names(d)[d.nextIndex] + ' ' + clockText(d.nextTime));
       // The evening before a fast until its Fajr: its name and suhoor's end.
       var fast = fastUpcoming(d, nowMs);
-      setText(dream.fname, fast ? t.fastHome(fast.kind, fast.day, fast.weekday, fast.tomorrow) : '');
+      setText(dream.fname, fast ? t.fastHome(fast.kind, fast.day, fastWeekday(d, fast), fast.tomorrow) : '');
       if (fast) setIcon(dream.ficon, FAST_ICONS[fast.kind]);
       setText(dream.fsuhoor, fast ? t.suhoorEnds(clockText(d.suhoorEnd)) : '');
       dream.fast.style.display = fast ? '' : 'none';
       dream.fast.parentNode.classList.toggle('fast', !!fast);
     }
     var secs = Text.secondsUntil(d.nextTime, nowMs);
-    setText(dream.left, t.inMinutes(Math.floor((secs + 59) / 60), Text.duration(secs, false)));
+    setText(dream.left, t.inMinutes(Math.floor((secs + 59) / 60), Text.durationUp(secs)));
     var on = Radio.wanted;
     dream.radio.style.display = on ? '' : 'none';
     if (on) setText(dream.rtext, t.station(station()) + t.sep() + t.radioStatus(Radio.state));
@@ -3914,7 +3948,7 @@
     verse.rule.style.display = verse.foot.style.display = S.saverTime ? '' : 'none';
     setText(verse.foot, clockText(nowMs + home.shift) + t.sep() + names(d)[d.nextIndex] + ' ' + clockText(d.nextTime));
     var fast = S.saverTime ? fastUpcoming(d, nowMs + home.shift) : null;
-    setText(verse.fast, fast ? t.fastHome(fast.kind, fast.day, fast.weekday, fast.tomorrow) + t.sep() + t.suhoorEnds(clockText(fast.suhoor)) : '');
+    setText(verse.fast, fast ? t.fastHome(fast.kind, fast.day, fastWeekday(d, fast), fast.tomorrow) + t.sep() + t.suhoorEnds(clockText(fast.suhoor)) : '');
     verse.fast.style.display = fast ? '' : 'none';
   }
 

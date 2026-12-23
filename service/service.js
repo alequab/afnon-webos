@@ -357,7 +357,7 @@ async function act(ev, s, opts) {
         const left = Text.secondsUntil(ev.time, Date.now());
         const minutes = Math.floor((left + 59) / 60);
         if (pageHome) log('reminder p' + ev.prayer + ': Afnon is on Home, its card shows it');
-        else log('reminder p' + ev.prayer + ' toast -> ' + JSON.stringify(await toast(t.toastReminder(p.name, minutes, Text.duration(left, false), at))));
+        else log('reminder p' + ev.prayer + ' toast -> ' + JSON.stringify(await toast(t.toastReminder(p.name, minutes, Text.durationUp(left), at))));
         if (s.remindVoice && !pageInFront) await voice(clipName('before_', ev, p.friday), opts);
         return;
     }

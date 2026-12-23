@@ -38,6 +38,17 @@ Afnon for Android itself.
 - A stream that stops without an error is noticed after 20 s.
 - The language could change by itself when the TV opened the app with its own launch parameters.
 - The pointer: OK acts only on what is under it, and the wheel scrolls lists.
+- From Afnon for Android's design review (its fork, 9a3b927):
+  - Settings → Calculation method names only the prayers a method changes: most add a minute to Dhuhr alone, but the line
+    said Dhuhr, Asr and Maghrib. The times themselves were right.
+  - Ramadan: by day the arch says tomorrow's suhoor (none on the last day), Friday keeps Al-Kahf until Maghrib, and the
+    evening before Ramadan no longer calls that Maghrib an iftar.
+  - With the room direction set, the Qibla's number is how far to turn from the TV, as its needle and words.
+  - Time left without seconds rounds up everywhere, as on Home.
+  - After Maghrib a coming fast drops the weekday that the date beside it already shows.
+  - Switches have an outline when off, and at night; the current window on the day in detail has an edge at night; night's
+    gold and the dim screen's small text are a little brighter.
+  - Lists longer than eight rows show the position. The radio card is lit only while the radio is on.
 
 ## [1.0.1] - 2026-10-31
 

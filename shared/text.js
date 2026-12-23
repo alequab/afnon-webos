@@ -116,7 +116,8 @@
   };
   /**
    * Home's chip, the dim screen and the card's title: which fast and which day of it, with its weekday while it is
-   * tomorrow («غدًا الاثنين: ثاني الأيام البيض»), or «اليوم» from midnight until its Fajr (Afnon's Text.fastHome).
+   * tomorrow («غدًا الاثنين: ثاني الأيام البيض»), or «اليوم» from midnight until its Fajr (Afnon's Text.fastHome). A
+   * null weekday leaves it out: after Maghrib the date beside it already carries that weekday.
    */
   T.fastHome = function (kind, hijriDay, weekday, tomorrow) {
     var ar = this.ar, name;
@@ -125,7 +126,7 @@
         name = hijriDay === 13 ? (ar ? 'أول الأيام البيض' : 'First White Day')
           : hijriDay === 14 ? (ar ? 'ثاني الأيام البيض' : 'Second White Day') : (ar ? 'آخر الأيام البيض' : 'Last White Day');
         break;
-      case 1: name = this.d(ar ? 'صيام ' + hijriDay + ' ذي الحجة' : hijriDay + ' Dhul-Hijjah'); break;
+      case 1: name = this.d(ar ? 'صيام ' + hijriDay + ' ذي الحجة' : hijriDay + ' Dhul-Hijjah fast'); break;
       case 2: name = ar ? 'يوم عرفة' : 'Arafah fast'; break;
       case 3: name = ar ? 'يوم تاسوعاء' : "Tasu'a fast"; break;
       case 4: name = ar ? 'يوم عاشوراء' : 'Ashura fast'; break;
@@ -134,7 +135,7 @@
       default: name = ar ? 'صيام الخميس' : "Thursday's fast";
     }
     // Monday's and Thursday's own fast: the weekday is already its name.
-    var weekly = kind === 6 || kind === 7, wd = this.weekdays()[weekday];
+    var weekly = kind === 6 || kind === 7 || weekday == null, wd = weekday == null ? '' : this.weekdays()[weekday];
     if (ar) return (tomorrow ? (weekly ? 'غدًا: ' : 'غدًا ' + wd + ': ') : 'اليوم: ') + name;
     // English abbreviates the weekday, so a title fits one line.
     wd = wd.slice(0, 3);
@@ -173,6 +174,8 @@
   };
   T.hintToggle = function () { return this.ar ? 'OK  تشغيل/إيقاف' : 'OK  On/off'; };
   T.hintDone = function () { return this.ar ? 'رجوع  تم' : 'Back  Done'; };
+  /** A Ramadan day, after its Fajr: the suhoor meant is tomorrow's. */
+  T.suhoorTomorrow = function (time) { return this.d((this.ar ? 'سحور الغد حتى ' : "Tomorrow's suhoor ends ") + time); };
   T.suhoorEnds = function (time) { return this.d(this.ar ? 'السحور حتى ' + time : 'Suhoor ends ' + time); };
 
   T.hintOk = function (what) { return 'OK  ' + what; };
@@ -280,8 +283,8 @@
   // LG: night mode, a dimmer and warmer look (Home's moon button and Settings → Display).
   T.nightRow = function () { return this.ar ? 'الوضع الليلي' : 'Night mode'; };
   T.nightHelp = function () { return this.ar ? 'ألوان أهدأ وأخفت للمشاهدة ليلًا' : 'Calmer, dimmer colours for watching at night'; };
-  T.nightOn = function () { return this.ar ? 'تشغيل الوضع الليلي' : 'Night mode on'; };
-  T.nightOff = function () { return this.ar ? 'إيقاف الوضع الليلي' : 'Night mode off'; };
+  T.nightOn = function () { return this.ar ? 'تشغيل الوضع الليلي' : 'Turn on night mode'; };
+  T.nightOff = function () { return this.ar ? 'إيقاف الوضع الليلي' : 'Turn off night mode'; };
 
   // LG: Afnon is an app here, not the home screen, so the radio lives while Afnon is open.
   T.radioNoteLg = function () {
@@ -345,11 +348,13 @@
     var isha = a.interval > 0
       ? (this.ar ? 'العشاء بعد المغرب بـ ' + a.interval + ' دقيقة' : 'Isha ' + a.interval + ' min after Maghrib')
       : (this.ar ? 'العشاء ' : 'Isha ') + a.isha + '°';
-    // The minutes a method adds to Dhuhr, Asr and Maghrib (Oman), in words before the number in Arabic, so no sign
+    // The minutes a method adds, naming only the prayers it changes; in words before the number in Arabic, so no sign
     // lands on the wrong side.
-    var extra = a.habous ? (this.ar ? ' · الظهر بزيادة 5 دقائق · أفق كل مدينة' : ' · Dhuhr +5 min · each city\'s horizon') : !a.plus ? '' : this.ar ? ' · الظهر والعصر والمغرب بزيادة ' + a.plus +
-        (a.plus === 1 ? ' دقيقة' : a.plus === 2 ? ' دقيقتين' : a.plus <= 10 ? ' دقائق' : ' دقيقة')
-      : ' · Dhuhr, Asr and Maghrib +' + a.plus + ' min';
+    var add = a.add, ar = this.ar, names = this.prayerNames(), extra = '';
+    function min(n) { return ar ? 'بزيادة ' + (n === 1 ? 'دقيقة' : n === 2 ? 'دقيقتين' : n + (n <= 10 ? ' دقائق' : ' دقيقة')) : '+' + n + ' min'; }
+    if (add[0] && add[0] === add[1] && add[0] === add[2]) extra = (ar ? ' · الظهر والعصر والمغرب ' : ' · Dhuhr, Asr and Maghrib ') + min(add[0]);
+    else for (var i = 0; i < 3; i++) if (add[i]) extra += ' · ' + names[2 + i] + ' ' + min(add[i]);
+    if (a.habous) extra += ar ? ' · أفق كل مدينة' : " · each city's horizon";
     return this.d(fajr + ' · ' + isha + extra);
   };
 
@@ -721,7 +726,7 @@
     return n + (andUp ? '+' : '') + ' m';
   };
   T.textSizeRow = function () { return this.ar ? 'حجم الخط' : 'Text size'; };
-  T.textSizes = function () { return this.ar ? ['عادي', 'كبير', 'أكبر'] : ['Normal', 'Large', 'Largest']; };
+  T.textSizes = function () { return this.ar ? ['عادي', 'كبير', 'الأكبر'] : ['Normal', 'Large', 'Largest']; };
   T.textSizeHelp = function (s) {
     return (this.ar ? 'المقترح لهذه الشاشة والمسافة: ' : 'Suggested for this screen and distance: ') + s;
   };
@@ -758,6 +763,11 @@
     var h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
     if (h === 0) return two(m) + ':' + two(s);
     return withSeconds ? h + ':' + two(m) + ':' + two(s) : h + ':' + two(m);
+  };
+
+  /** As duration without seconds, rounded up to the minute as Home's arch is, so no two places disagree. */
+  Text.durationUp = function (seconds) {
+    return Text.duration(seconds >= 3600 ? Math.ceil(seconds / 60) * 60 : seconds, false);
   };
 
   /** Seconds from now until a moment, rounded up, never negative (Screen.secondsUntil). */
@@ -903,6 +913,7 @@
     iftarTag: function () { return 'BERBUKA'; },
     suhoorTag: function () { return 'IMSAK'; },
     suhoorEnds: function (time) { return this.d('Sahur hingga ' + time); },
+    suhoorTomorrow: function (time) { return this.d('Sahur besok hingga ' + time); },
     ramadanIn: function (days) { return days === 1 ? 'Ramadan besok' : this.d('Ramadan ' + days + ' hari lagi'); },
     inMinutes: function (minutes, hm) { return minutes >= 60 ? this.in(hm) : this.d('dalam ' + minutes + ' mnt'); },
     in: function (duration) { return this.d('dalam ' + duration); },
@@ -938,7 +949,7 @@
     fastHome: function (kind, hijriDay, weekday, tomorrow) {
       var name = [this.d('Ayyamul Bidh ' + hijriDay), this.d('Puasa ' + hijriDay + ' Zulhijah'), 'Puasa Arafah', 'Puasa Tasua', 'Puasa Asyura',
         'Enam hari Syawal', 'Puasa Senin', 'Puasa Kamis'][kind];
-      return name + (tomorrow ? ' besok' + (kind < 6 ? ', ' + this.weekdays()[weekday] : '') : ' hari ini');
+      return name + (tomorrow ? ' besok' + (kind < 6 && weekday != null ? ', ' + this.weekdays()[weekday] : '') : ' hari ini');
     },
     fastBoth: function (weekday) { return 'Bertepatan hari ' + this.weekdays()[weekday] + ': satu puasa, dua niat'; },
     fastChip: function () { return 'Pengingat puasa'; },
@@ -1083,7 +1094,10 @@
     school: function (madhab) { return madhab === 'hanafi' ? 'Asar: Hanafi' : "Asar: jumhur (Syafi'i)"; },
     methodAngles: function (a) {
       var isha = a.interval > 0 ? 'Isya ' + a.interval + ' mnt setelah Magrib' : 'Isya ' + a.isha + '°';
-      var extra = a.habous ? ' · Zuhur +5 mnt · ufuk tiap kota' : a.plus ? ' · Zuhur, Asar dan Magrib +' + a.plus + ' mnt' : '';
+      var add = a.add, names = this.prayerNames(), extra = '';
+      if (add[0] && add[0] === add[1] && add[0] === add[2]) extra = ' · Zuhur, Asar, Magrib +' + add[0] + ' mnt';
+      else for (var i = 0; i < 3; i++) if (add[i]) extra += ' · ' + names[2 + i] + ' +' + add[i] + ' mnt';
+      if (a.habous) extra += ' · ufuk tiap kota';
       return this.d('Subuh ' + a.fajr + '° · ' + isha + extra);
     },
     hintOpen: function () { return 'OK  Buka'; },

@@ -758,9 +758,10 @@
   /** Angles for Text.methodAngles: fajr, isha and the Isha interval in minutes (0 when by angle). */
   function angles(method) {
     var p = params(method, 'shafi');
-    // plus: the minutes the method adds to Dhuhr, Asr and Maghrib (Oman), else 0.
+    // add: the minutes the method adds to Dhuhr, Asr and Maghrib; most add one to Dhuhr alone.
+    var a = p.methodAdjustments || {};
     return { fajr: p.fajrAngle, isha: p.ishaAngle, interval: p.ishaInterval,
-      plus: (p.methodAdjustments && p.methodAdjustments.dhuhr) | 0, habous: method === 'MOROCCO_HABOUS' };
+      add: [a.dhuhr | 0, a.asr | 0, a.maghrib | 0], habous: method === 'MOROCCO_HABOUS' };
   }
 
   /**
