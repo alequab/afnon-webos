@@ -384,9 +384,11 @@
     if (this.ar) return [
       ['1.0.3',
         'الأذان: ضغطة بالخطأ لم تعد توقفه عند بدايته',
+        'بعد الأذان يعود التلفاز إلى ما كنت تشاهده',
         'مواقيت اليوم: زر OK على الصلاة يفتح خيارين لأذانها، مفعّل أو متوقف',
         'ضغط الزر مرتين لم يعد يشغّل شيئًا أو يوقفه بالخطأ',
         'إذا أوقفت الأذان كله ظهر ذلك في مواقيت اليوم، ولم يُسمع منه شيء',
+        'الإذاعة والبث المباشر يعودان فور انتهاء التذكير الصوتي',
         'أصوات الأذان لا تُسمع إلا حين تنتقل إليها',
         'مؤشر Magic Remote يعمل في قوائم الإعدادات',
         'حجم الشاشة والخط يستجيب لجهاز التحكم'],
@@ -424,9 +426,11 @@
     return [
       ['1.0.3',
         'The call to prayer: an accidental press no longer stops the adhan as it begins',
+        'After the adhan, the TV goes back to what you were watching',
         "Today's prayers: OK on a prayer opens the two choices for its adhan, on or off",
         'A double press no longer starts or stops something by mistake',
         "With the adhan switched off, Today's prayers says so, and nothing sounds",
+        'The radio and the live video come back at once after a spoken reminder',
         'The adhan voices play only when you move to them',
         "Magic Remote's pointer works in the lists of Settings",
         'Screen and text size answers the remote'],

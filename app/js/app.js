@@ -716,8 +716,19 @@
     if (kind === 'before_' && BEFORE_AS_NOW) kind = 'now_';
     if (JUMUAH_CLIPS && friday && prayer === DHUHR && kind !== 'end_') name = 'jumuah';
     // Lowered after it starts: a clip that replaces another first ends that one, which brings the radio back up.
-    playSound('sounds/announce/' + kind + name + '.wav', 'clip');
+    playSound('sounds/announce/' + kind + name + '.wav', 'clip', afterLine);
     radioA.volume = 0.3;
+    // Once, just after the live video had started, a line never began on the TV: it is given up then.
+    var gen = Sound.gen;
+    setTimeout(function () { if (gen === Sound.gen && Sound.kind === 'clip' && !soundA.currentTime) soundDone(false); }, 5000);
+  }
+  /**
+   * webOS 5 plays one sound at a time: it pauses the radio or the live video for the line and leaves it paused, silent until the stall
+   * was noticed 20 s later. Connected again at once. A TV that mixes the two has paused nothing.
+   */
+  function afterLine() {
+    if (Radio.state === Radio.PLAYING && radioA.paused) radioConnect();
+    if (Live.state === Live.PLAYING && Live.v.paused) liveStart(Live.place);
   }
 
   // ---------------------------------------------------------------- live from Makkah and Madinah (Live.java)
@@ -3788,16 +3799,15 @@
     var ctx = now.ctx;
     if (!ctx) return;
     now.ctx = null;
-    note('call closes after ' + Math.round((Date.now() - ctx.opened) / 1000) + ' s' + (leave ? (ctx.cold ? ', Afnon closes' : ctx.hidden ? ', back behind' : '') : ', Afnon left'));
+    note('call closes after ' + Math.round((Date.now() - ctx.opened) / 1000) + ' s' + (leave ? (ctx.cold || ctx.hidden ? ', back behind' : '') : ', Afnon left'));
     clearTimeout(ctx.timer);
     pauseFor = null;
     stopAdhan();
     if (ctx.radioHeld) radioResume(S.radioResume);
     if (!leave) return;
-    if (ctx.cold) { exitApp(); return; }
     show(ctx.prev ? nameOf(ctx.prev) : 'home');
     if (ctx.prev && usable(ctx.prevFocus)) focus(ctx.prevFocus);
-    if (ctx.hidden) toBackground();
+    if (ctx.cold || ctx.hidden) toBackground(ctx.cold);
   }
   function closeCall() { endCall(true); }
 
@@ -4485,9 +4495,17 @@
 
   // ---------------------------------------------------------------- leaving and coming back
 
-  function toBackground() {
+  /**
+   * Behind the app or the input that was on when the service brought Afnon up. Only deactivate goes back to it (seen on webOS 5):
+   * platformBack opens the TV's Home, and an app that closes leaves the TV on its last input. They are for a TV where Afnon is still in
+   * front after it. cold: Afnon was started for this.
+   */
+  var stepping = 0;
+  function toBackground(cold) {
+    if (document.hidden) return;   // it is there already
     luna(SVC + 'visible', { visible: false });
-    if (PS.platformBack) PS.platformBack();
+    if (PS.deactivate) PS.deactivate();
+    stepping = setTimeout(function () { if (cold) exitApp(); else if (PS.platformBack) PS.platformBack(); }, 1500);
   }
   function exitApp() {
     liveStop();
@@ -4500,8 +4518,11 @@
     setTimeout(close, waits ? 3000 : 400);
   }
 
+  /** When Afnon last came to the front. */
+  var seenAt = 0;
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
+      clearTimeout(stepping);
       // Leaving Afnon (Home, another app) ends the call, as NowActivity.onStop does, and stops the radio and any
       // preview: nothing of Afnon's keeps playing behind another app.
       wake();
@@ -4515,6 +4536,7 @@
     }
     tellService();
     if (!document.hidden) {
+      seenAt = Date.now();
       // A call that brought Afnon to the front (leaving Afnon ends one): seen from now on.
       if (now.ctx) pauseKeys(now.play);
       // The service looked after anything that came due while Afnon was behind another app.
@@ -4698,16 +4720,17 @@
     // The day in detail's look (0 half circle, 1 one prayer at a time, 2 day band).
     if (p.look != null && p.look !== '') S.dayShape = Math.max(0, Math.min(2, +p.look | 0));
     if (p.call != null && p.call !== '') {
-      var prayer = +p.call, time = +p.time || Date.now(), hidden = relaunch && document.hidden;
+      // The TV has brought Afnon up already when it hears of the launch: it was behind something until just now.
+      var prayer = +p.call, time = +p.time || Date.now(), hidden = relaunch && (document.hidden || Date.now() - seenAt < 3000);
       if (+p.test === 1 || callWanted(prayer, time)) {
         if (PS.activate) PS.activate();
         openCall(prayer, time, { cold: !relaunch, hidden: hidden, test: +p.test === 1 });
         return;
       }
       note('call p' + prayer + ' of ' + new Date(time).toISOString() + ' is not for now');
-      if (relaunch) return;
-      // Started only for a prayer switched off here: it closes again, and the service hears what is on.
-      if (Date.now() - time < CALL_LATE_MS) { configureService(); return exitApp(); }
+      if (relaunch) { if (hidden) toBackground(); return; }
+      // Started only for a prayer switched off here: back to what was on, and the service hears what is on here.
+      if (Date.now() - time < CALL_LATE_MS) { configureService(); sendWaiting(); return toBackground(true); }
     }
     if (p.open === 'size') { set.section = DISPLAY_S; set.onNav = false; set.rowIndex = 0; show('settings'); openSize(); }
     else if (p.open === 'day') openDay();

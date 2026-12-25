@@ -15,6 +15,10 @@ Most of it from Afnon LG (the launcher), which has it from Afnon for Android.
 - **The call to prayer:** as its screen comes up, the keys and the pointer do nothing for two and a half seconds, and no button
   is lit. They were meant for the app that was on, and an OK pressed just then stopped the adhan as it began. Then Stop is lit,
   as before. The time counts from when the screen is seen, also on a TV that is slow to bring Afnon to the front.
+- **After the adhan, the TV goes back to what was on,** an app or an input, as the settings say. On webOS 5 it ended on Live TV or on
+  Afnon's Home. Afnon also stays behind when you leave the call for another app and the service opens it again a few seconds later.
+- **A spoken line no longer silences the radio or the live video for 25 seconds.** webOS 5 plays one sound at a time: it pauses the other
+  one and leaves it paused. It is connected again as soon as the line has ended, in about two seconds.
 - **The reminder before a prayer and the fasting cards** on Home wait the same way when they come up by themselves. An OK pressed
   just then closed them unread.
 - **Today's prayers:** OK on a prayer opens its adhan's two choices, on the one it has now, so an extra OK never turns an adhan
