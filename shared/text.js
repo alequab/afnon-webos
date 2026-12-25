@@ -380,6 +380,12 @@
    */
   T.news = function () {
     if (this.ar) return [
+      ['1.0.3',
+        'الأذان: ضغطة بالخطأ لم تعد توقفه عند بدايته',
+        'مواقيت اليوم: زر OK على الصلاة يفتح خيارين لأذانها، مفعّل أو متوقف',
+        'أصوات الأذان لا تُسمع إلا حين تنتقل إليها',
+        'مؤشر Magic Remote يعمل في قوائم الإعدادات',
+        'حجم الشاشة والخط يستجيب لجهاز التحكم'],
       ['1.0.2',
         'تذكير بصيام التطوع بعد كل صلاة تسبقه، بحديث في فضله، وعدّ الأيام إلى رمضان',
         'تفاصيل اليوم: أوقات النهي، ووقتا الاختيار والاضطرار، والضحى والثلث الآخر من الليل',
@@ -412,6 +418,12 @@
         'الوضع الليلي']
     ];
     return [
+      ['1.0.3',
+        'The call to prayer: an accidental press no longer stops the adhan as it begins',
+        "Today's prayers: OK on a prayer opens the two choices for its adhan, on or off",
+        'The adhan voices play only when you move to them',
+        "Magic Remote's pointer works in the lists of Settings",
+        'Screen and text size answers the remote'],
       ['1.0.2',
         'Reminders of voluntary fasts after each prayer before them, with a hadith, and the days to Ramadan',
         'The day in detail: the forbidden times, chosen and necessity times, Duha and the last third of the night',

@@ -39,9 +39,10 @@ LG في [مستودعه](https://github.com/alequab/afnon-webos/issues)، لا �
 
 - **الرئيسية:** الصلاة القادمة وعدّ تنازلي داخل المحراب، ومواقيت اليوم الستة، والتاريخان الهجري والميلادي، وآية
   من القرآن الكريم.
-- **مواقيت اليوم والقبلة:** جرس أذان لكل صلاة، واتجاه القبلة من مدينتك، وإعداد لمرة واحدة لاتجاه التلفاز، فتعرف
-  القبلة من مكان جلوسك.
+- **مواقيت اليوم والقبلة:** جرس يبيّن هل أذان الصلاة مفعّل، وزر OK عليها يفتح خيارين: مفعّل أو متوقف. ومعها اتجاه القبلة
+  من مدينتك، وإعداد لمرة واحدة لاتجاه التلفاز، فتعرف القبلة من مكان جلوسك.
 - **الأذان في وقته:** يفتح أفنون وحده فوق أي تطبيق أو مدخل HDMI، ويرفع الأذان ثم يعود. ١٦ صوتًا منها أذان المسجد النبوي، وصوت خاص للفجر.
+  لا تعمل الأزرار في أول ثانيتين ونصف، فلا توقفه ضغطة كانت لما على الشاشة قبله. بعدها يوقفه زر الرجوع في أي وقت.
 - **التنبيه قبل الصلاة:** قبلها بـ ٥ أو ١٠ أو ١٥ أو ٢٠ أو ٣٠ دقيقة، إشعارًا على الشاشة مع تذكير صوتي اختياري
   («حان الآن موعد صلاة العصر»)، و«حان الآن موعد صلاة …» للصلاة التي أذانها متوقف.
 - **تنبيه قبل خروج الوقت:** «أوشك وقت صلاة … على الانتهاء» قبل نهاية وقت الصلاة الحالية.
@@ -76,7 +77,7 @@ LG في [مستودعه](https://github.com/alequab/afnon-webos/issues)، لا �
 
 1. على التلفاز: ثبّت تطبيق **Developer Mode** من متجر LG، وسجّل الدخول، وفعّل **Dev Mode Status**. يُعاد تشغيل التلفاز.
 2. افتح التطبيق مجددًا وفعّل **Key Server**. يظهر عنوان IP وعبارة المرور.
-3. نزّل ملف `.ipk` من [آخر إصدار](https://github.com/alequab/afnon-webos/releases/latest).
+3. نزّل ملف &lrm;`.ipk`&lrm; من [آخر إصدار](https://github.com/alequab/afnon-webos/releases/latest).
 4. على الحاسوب، في المجلد الذي فيه الملف، شغّل هذه الأوامر:
 
 </div>
@@ -106,7 +107,7 @@ ares-install --device lg tv.afnon.lg_1.0.2_all.ipk
 - **السجل:** آخر ما حدث في أفنون. يبقى على التلفاز ولا يُرسل. إذا وجدت خطأ فصوّر السجل وأرفق الصورة في
   [بلاغ جديد](https://github.com/alequab/afnon-webos/issues/new).
 
-يحتاج بعض الإصدارات تثبيت ملف `.ipk` جديد، حين تتغيّر الأصوات أو الخطوط أو الخدمة التي تعمل في الخلفية. يخبرك أفنون
+يحتاج بعض الإصدارات تثبيت ملف &lrm;`.ipk`&lrm; جديد، حين تتغيّر الأصوات أو الخطوط أو الخدمة التي تعمل في الخلفية. يخبرك أفنون
 بذلك في «تحديث أفنون».
 
 **نسخة متجر LG** يحدّثها المتجر إذا كان التحديث التلقائي مفعّلًا في التلفاز. وحين يصل إصدار أحدث إلى المتجر
@@ -142,11 +143,13 @@ Works on LG TVs with webOS 5 or newer.
 
 - **Home.** The next prayer and a live countdown inside the mihrab arch, the six times of the day, the Hijri
   and Gregorian dates, and a Quran verse. The prayer whose time it is now stands out.
-- **Today's prayers and the Qibla.** An adhan on/off bell for each prayer, the Qibla direction from your city,
-  and a one-time setting for which way the TV faces, so the screen can say where the Qibla is from where you sit.
+- **Today's prayers and the Qibla.** A bell shows whether each prayer's adhan is on, and OK on the prayer opens the two
+  choices, on or off. Beside them is the Qibla direction from your city, with a one-time setting for which way the TV
+  faces, so the screen can say where the Qibla is from where you sit.
 - **The adhan at prayer time.** Afnon opens by itself over whatever is on (an app or an HDMI input), plays the
   adhan, then goes back. 16 voices, Masjid an-Nabawi's among them, plus a separate Fajr voice. It closes when the adhan ends, or 1, 5 or 10
-  minutes after it appears; Back stops it at any time.
+  minutes after it appears. The keys do nothing for its first 2.5 seconds, so a press meant for what was on doesn't stop
+  the adhan. After that, Back stops it at any time.
 - **Reminders.** 5, 10, 15, 20 or 30 minutes before each prayer, a notice on the TV, with an optional spoken
   reminder («حان الآن موعد صلاة العصر») that plays over whatever is on without stopping it. When a prayer's adhan
   is off, Afnon can say «حان الآن موعد صلاة …» at the time instead.
@@ -325,7 +328,8 @@ TVs on **Test** get the version within the hour. Use the next number each time. 
 6. When LG has published it, set `store.json` to that version with `"inStore": true`, and push.
 
 **Test hooks.** Run `ares-launch --device lg tv.afnon.lg -p test=<kind>` to try something without waiting:
-- Kinds: `call`, `reminder`, `announce`, `voice`, `friday`, `ramadan`, `radio`, `screenoff`, `dream`, `update`, `mem`
+- Kinds: `call`, `reminder`, `announce`, `voice`, `card`, `fast`, `friday`, `ramadan`, `now`, `radio`, `screenoff`, `dream`,
+  `dim`, `clock`, `update`, `mem`. The notes above `params()` in `app/js/app.js` say what each does.
 - `-p version=<x.y.z>` with `test=update` pretends the store has that version.
 - `-p seconds=<n>` delays it.
 - `-p station=<id>` picks a radio station.
