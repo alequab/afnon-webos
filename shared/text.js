@@ -205,7 +205,9 @@
     if (!this.ar && minutes < 60) return this.d(prayer + ' in ' + minutes + (minutes === 1 ? ' minute' : ' minutes'));
     return prayer + ' ' + this.inMinutes(minutes, hoursAndMinutes);
   };
-  T.apSub = function (time) { return this.d((this.ar ? 'الأذان ' : 'Adhan at ') + time + (this.ar ? ' · رجوع للإغلاق' : ' · Back to dismiss')); };
+  /** silent: that prayer's adhan is off, which Home's arch says too. */
+  T.apSub = function (time, silent) { return this.adhanLine(time, silent) + this.d(this.ar ? ' · رجوع للإغلاق' : ' · Back to dismiss'); };
+  T.adhanLine = function (time, silent) { return this.d(silent ? time + this.sep() + this.bell(false) : (this.ar ? 'الأذان ' : 'Adhan at ') + time); };
   T.apOk = function () { return this.ar ? 'حسنًا' : 'Got it'; };
   T.nowLabel = function () { return this.ar ? 'حان الآن وقت صلاة' : "IT'S TIME FOR"; };
   T.play = function () { return this.ar ? 'تشغيل الأذان' : 'Play adhan'; };
@@ -213,8 +215,8 @@
   T.dismiss = function () { return this.ar ? 'إغلاق' : 'Dismiss'; };
 
   // LG: the system toast over other apps carries the reminder (one line) and the start of a prayer whose adhan is off.
-  T.toastReminder = function (prayer, minutes, hoursAndMinutes, time) {
-    return this.apTitle(prayer, minutes, hoursAndMinutes) + this.sep() + this.d((this.ar ? 'الأذان ' : 'Adhan at ') + time);
+  T.toastReminder = function (prayer, minutes, hoursAndMinutes, time, silent) {
+    return this.apTitle(prayer, minutes, hoursAndMinutes) + this.sep() + this.adhanLine(time, silent);
   };
   T.toastNow = function (prayer, time) {
     return (this.ar ? 'حان الآن وقت صلاة ' + prayer : "It's time for " + prayer) + this.sep() + this.d(time);
@@ -383,6 +385,8 @@
       ['1.0.3',
         'الأذان: ضغطة بالخطأ لم تعد توقفه عند بدايته',
         'مواقيت اليوم: زر OK على الصلاة يفتح خيارين لأذانها، مفعّل أو متوقف',
+        'ضغط الزر مرتين لم يعد يشغّل شيئًا أو يوقفه بالخطأ',
+        'إذا أوقفت الأذان كله ظهر ذلك في مواقيت اليوم، ولم يُسمع منه شيء',
         'أصوات الأذان لا تُسمع إلا حين تنتقل إليها',
         'مؤشر Magic Remote يعمل في قوائم الإعدادات',
         'حجم الشاشة والخط يستجيب لجهاز التحكم'],
@@ -421,6 +425,8 @@
       ['1.0.3',
         'The call to prayer: an accidental press no longer stops the adhan as it begins',
         "Today's prayers: OK on a prayer opens the two choices for its adhan, on or off",
+        'A double press no longer starts or stops something by mistake',
+        "With the adhan switched off, Today's prayers says so, and nothing sounds",
         'The adhan voices play only when you move to them',
         "Magic Remote's pointer works in the lists of Settings",
         'Screen and text size answers the remote'],
@@ -982,13 +988,14 @@
     apTitle: function (prayer, minutes, hm) {
       return minutes < 60 ? this.d(prayer + ' dalam ' + minutes + ' menit') : prayer + ' ' + this.inMinutes(minutes, hm);
     },
-    apSub: function (time) { return this.d('Azan ' + time + ' · Kembali untuk menutup'); },
+    apSub: function (time, silent) { return this.adhanLine(time, silent) + ' · Kembali untuk menutup'; },
+    adhanLine: function (time, silent) { return this.d(silent ? time + ' · ' + this.bell(false) : 'Azan ' + time); },
     apOk: function () { return 'Oke'; },
     nowLabel: function () { return 'TELAH MASUK WAKTU'; },
     play: function () { return 'Putar azan'; },
     stop: function () { return 'Hentikan azan'; },
     dismiss: function () { return 'Tutup'; },
-    toastReminder: function (prayer, minutes, hm, time) { return this.apTitle(prayer, minutes, hm) + this.sep() + this.d('Azan ' + time); },
+    toastReminder: function (prayer, minutes, hm, time, silent) { return this.apTitle(prayer, minutes, hm) + this.sep() + this.adhanLine(time, silent); },
     toastNow: function (prayer, time) { return 'Telah masuk waktu ' + prayer + this.sep() + this.d(time); },
 
     fastLabel: function () { return 'PENGINGAT PUASA'; },

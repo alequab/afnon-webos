@@ -290,9 +290,10 @@
       { kind: kinds.TOGGLE, label: function () { return w().verbose; }, help: function () { return w().verboseHelp; }, on: function () { return S.verbose; },
         set: function (b) { S.verbose = b; save(); log('detailed log ' + (b ? 'on' : 'off')); } },
       { kind: kinds.VALUE, label: function () { return w().log; }, help: function () { return w().logHelp; }, value: function () { return w().show; },
-        open: function () { showLog(w()); } },
+        open: function () { showLog(w()); }, hint: function () { return 'OK  ' + w().show; } },
       { kind: kinds.VALUE, label: function () { return w().store; }, help: function () { return w().storeHelp; },
-        value: function () { return S.inStore ? w().storeNow : w().storeSoon; }, open: function () { if (S.inStore) app.openStore(); } }
+        value: function () { return S.inStore ? w().storeNow : w().storeSoon; }, open: function () { if (S.inStore) app.openStore(); },
+        hint: function () { return S.inStore ? 'OK  ' + (ar() ? 'فتح' : 'Open') : ''; } }
     ];
   }
 

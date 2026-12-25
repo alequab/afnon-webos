@@ -22,12 +22,42 @@ Most of it from Afnon LG (the launcher), which has it from Afnon for Android.
   Sunrise, which has no adhan, no longer shows a bell to switch.
 - **A change made just before Afnon is closed or left** now reaches the service that plays the adhan. It went a second and a half
   later, so an adhan switched off, then Back, Back, still sounded.
-- **Lists** hear no OK and no click for their first 0.4 seconds: the second half of a double press. OK pressed twice on Fasting
-  reminders switched the first of them off, and on a region it picked a country, sometimes with its only city, unseen.
+- **A double press** does only what its first press was for. For 0.4 seconds after a screen, a list, a card, the call to prayer or a
+  dark screen comes or goes, OK and clicks do nothing. The time counts from when the new screen is drawn, however slow the TV. The
+  second press used to reach what had just come up:
+  - OK twice on Got it could stop the radio, on Dismiss switch every adhan off, and on Stop start the adhan again.
+  - OK twice on Fasting reminders switched the first of them off, and on a region it picked a country, sometimes with its only
+    city, unseen.
+  - Back twice on Today's prayers closed Afnon, and a double click on its Home button turned night mode on.
+  - After a card or a call that closes by itself, the pause is one second.
+- **With the adhan switched off as a whole** (Settings → Reminders), Today's prayers shows every bell off and opens a prayer's list
+  on "Adhan off". It showed the bells on. Switching one on there brings the adhan back for that prayer only.
+- **With everything switched off, nothing sounds.** The adhan switched off last still sounded every day. Fasting reminders with
+  nothing else on stopped after two notices.
+- **A 30-minute reminder** no longer takes the place of an adhan. In the Nordic countries the two fall on the same minute on some days.
+- **An adhan comes once, and only if it is on.** Moving a prayer's minutes just after its adhan called it again. A call that comes
+  hours late (a TV may open its last app the way it was) opens Home.
+- **Close the call screen: After adhan** also closes it a minute after Stop. It stayed until Back. When the adhan has ended, Dismiss is
+  lit: OK used to start the whole adhan again.
+- **The reminder before a prayer** says "Adhan off" for a prayer whose adhan is off, on Home and over other apps. On Home its minutes
+  go on while it shows.
 - **The adhan voices:** the list opens in silence, and a voice plays when the remote moves to it. It used to play the current
   adhan aloud as it opened, at any hour. The hints say that moving plays them.
 - **Magic Remote:** the pointer lights and picks the rows of a list opened from Settings. It did neither. A list that opens under
   the pointer keeps its own focus until the pointer really moves. Until then a click on another row lights it, and one more picks it.
+- **Settings:**
+  - A click on the row being edited saves the new value. It dropped it.
+  - The city you already have, picked again, keeps your calculation method and Asr school.
+  - Room direction: OK on the untouched panel no longer saves north, and a direction can be set back to "Not set".
+  - A verse on the dim screen no longer sets "Screen off while listening" to Never for good.
+  - A new Hijri day reaches the fasting reminders at once, not the next time Afnon opens.
+- **Magic Remote:** a section of Settings opens when the pointer rests on it, not when it crosses it on the way to a row. The tabs of
+  the day in detail, the room direction and What's new answer a click. Moving the pointer no longer ends the black screen, which a
+  key or a click does.
+- **The radio** comes back after a new language, digits or text size. The station that plays isn't connected again when it is picked.
+- **Until the TV's clock is set,** Home's button opens the TV's settings from the first second. Today's prayers came from the wrong clock.
+- **Key hints** say what each key does there: on Home, on each button of a card, on Screen off, which also starts the radio, and in the
+  lists that Back leads back from.
 - A focused row is drawn over its neighbours. The next one covered the lower edge of its ring.
 - Arabic: the two arrows in the key hints point outward, and the room direction's keys stand in their order. OK stood before 45°,
   and with Western digits the whole line was mixed up.

@@ -319,8 +319,9 @@ TVs on **Test** get the version within the hour. Use the next number each time. 
 **Release a version.**
 
 1. Set the version in `app/appinfo.json`, date the CHANGELOG, commit, and merge `dev` into `main`.
-2. If `service/`, the sounds or the fonts changed, raise `SERVICE` in `tools/build-dev.js` before you commit. Older packages
-   then ask for the new `.ipk`.
+2. If the page needs something new in `service/`, the sounds or the fonts, raise `SERVICE` in `tools/build-dev.js` before you commit.
+   Older packages then ask for the new `.ipk`, and no longer update by themselves until it is installed. If they changed but the page
+   works without it, leave `SERVICE` and say in the release notes what only the new `.ipk` has.
 3. Run `node tools\publish.js X.Y.Z`. TVs on both channels get it by themselves.
 4. Run `node tools\build-dev.js X.Y.Z --package`, tag `vX.Y.Z`, and attach `out\dev\*.ipk` to the GitHub release.
 5. For the LG Content Store, run `tools\release.ps1` and upload `out\release\*.ipk` to LG Seller Lounge. This package has no
