@@ -3,6 +3,33 @@
 All notable changes to Afnon LG Lite (Afnon for LG webOS, the LG Content Store app). Versions match `version`
 in `app/appinfo.json`.
 
+## [Unreleased]
+
+Most of it from Afnon LG (the launcher), which has it from Afnon for Android.
+
+### Fixed
+- **The call to prayer:** as its screen comes up, the keys and the pointer do nothing for two and a half seconds, and no button
+  is lit. They were meant for the app that was on, and an OK pressed just then stopped the adhan as it began. Then Stop is lit,
+  as before. The time counts from when the screen is seen, also on a TV that is slow to bring Afnon to the front.
+- **The reminder before a prayer and the fasting cards** on Home wait the same way when they come up by themselves. An OK pressed
+  just then closed them unread.
+- **Today's prayers:** OK on a prayer opens its adhan's two choices, on the one it has now, so an extra OK never turns an adhan
+  off. One OK used to, without a word, and the screen opens on the next prayer: a double press on Home's button cost its adhan.
+  Sunrise, which has no adhan, no longer shows a bell to switch.
+- **A change made just before Afnon is closed or left** now reaches the service that plays the adhan. It went a second and a half
+  later, so an adhan switched off, then Back, Back, still sounded.
+- **Lists** hear no OK and no click for their first 0.4 seconds: the second half of a double press. OK pressed twice on Fasting
+  reminders switched the first of them off, and on a region it picked a country, sometimes with its only city, unseen.
+- **The adhan voices:** the list opens in silence, and a voice plays when the remote moves to it. It used to play the current
+  adhan aloud as it opened, at any hour. The hints say that moving plays them.
+- **Magic Remote:** the pointer lights and picks the rows of a list opened from Settings. It did neither. A list that opens under
+  the pointer keeps its own focus until the pointer really moves. Until then a click on another row lights it, and one more picks it.
+- A focused row is drawn over its neighbours. The next one covered the lower edge of its ring.
+- Arabic: the two arrows in the key hints point outward, and the room direction's keys stand in their order. OK stood before 45°,
+  and with Western digits the whole line was mixed up.
+- Arabic on newer LG TVs: a hint's last letter no longer joins the next hint's first («حفظ» beside «رجوع»). webOS 5 shapes each by
+  itself and never showed it.
+
 ## [1.0.2] - 2026-12-23
 
 Most of it from Afnon LG (the launcher, 1.3 to 1.5), which has it from Afnon for Android; colours, verses and Indonesian from

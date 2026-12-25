@@ -157,7 +157,8 @@ svg { display: block; overflow: visible; }
 
 /*
  * Focus (FocusTile): gold-400 fill, lapis text, a 4px plaster ring 6px outside, scale 1.06 (rows less), 120ms.
- * The ring is its own layer that fades; the fill switches at once.
+ * The ring is its own layer that fades; the fill switches at once. Above its neighbours (z-index): the next row covered
+ * the ring's edge where the two meet. What is laid over a screen stands higher still (2 and up).
  */
 .t { position: absolute; box-sizing: border-box; transition: transform 120ms cubic-bezier(.2,.8,.2,1); }
 .t::after {
@@ -165,7 +166,7 @@ svg { display: block; overflow: visible; }
   border: 4px solid var(--ring); border-radius: inherit; opacity: 0; pointer-events: none;
   transition: opacity 120ms cubic-bezier(.2,.8,.2,1);
 }
-.t.f { background-color: var(--focus-bg) !important; border-color: transparent !important; color: var(--focus-fg) !important; transform: scale(1.06); }
+.t.f { background-color: var(--focus-bg) !important; border-color: transparent !important; color: var(--focus-fg) !important; transform: scale(1.06); z-index: 1; }
 .t.f::after { opacity: 1; }
 .t.r4.f { transform: scale(1.04); }
 .t.r2.f { transform: scale(1.02); }
@@ -216,6 +217,8 @@ html.night .cell.next .tag, html.night .cell.next .tm .m, html.night .preview .m
 .gear::after { border-radius: 46px; }
 .gear svg { width: 34px; height: 34px; }
 .hints { white-space: nowrap; font-size: calc(22px * var(--ts)); color: var(--mist); }
+/* Each a box of its own: newer engines join an Arabic word's last letter to the next hint's first («حفظ» and «رجوع»). */
+.hints span { display: inline-block; }
 [dir=rtl] .hints span + span { margin-right: 40px; }
 [dir=ltr] .hints span + span { margin-left: 40px; }
 .hints span:first-child { margin: 0; }
@@ -268,7 +271,7 @@ html.night .cell.next .tag, html.night .cell.next .tm .m, html.night .preview .m
 .livepanel { border-radius: 24px; overflow: hidden; background: #000; border: 2px solid var(--gold60); box-sizing: border-box; }
 .livepanel video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; }
 .livepanel .msg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: calc(30px * var(--ts)); color: var(--mist); }
-.livepanel.full { z-index: 1; top: 0 !important; left: 0 !important; right: 0 !important; width: 1920px !important; height: 1080px !important; border: 0; border-radius: 0; }
+.livepanel.full { z-index: 2; top: 0 !important; left: 0 !important; right: 0 !important; width: 1920px !important; height: 1080px !important; border: 0; border-radius: 0; }
 .fullhint { position: absolute; left: 0; right: 0; bottom: 48px; text-align: center; font-size: calc(26px * var(--ts)); color: #fff; text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity 400ms; pointer-events: none; }
 .fullhint.on { opacity: 1; }
 .livebar .words { flex: 1; min-width: 0; font-size: calc(24px * var(--ts)); color: var(--gold); }
@@ -287,7 +290,7 @@ html.night .cell.next .tag, html.night .cell.next .tm .m, html.night .preview .m
 @keyframes breathe { from { transform: scaleY(0.2); } to { transform: scaleY(0.85); } }
 
 /* Reminder card (Home, mode "approach"). */
-/* Over the live video in full (1) too: it holds the keys. */
+/* Over the live video in full (2) too: it holds the keys. */
 .card { z-index: 3; box-sizing: border-box; width: 680px; padding: 32px 36px; border-radius: 24px; background: var(--card-bg); border: 6px solid var(--card-line); color: var(--card-fg); }
 .card .lbl { font-size: calc(20px * var(--ts)); color: var(--card-lbl); }
 .card .title { font-size: calc(52px * var(--ts)); line-height: 1.15; }
@@ -450,9 +453,8 @@ html.night .step { box-shadow: inset 0 0 0 2px var(--mist); }
 .chooser .view { position: relative; margin: 10px -10px 0; padding: 10px; overflow: hidden; }
 .chooser .list { position: relative; transition: transform 160ms cubic-bezier(.2,.8,.2,1); }
 .item { position: relative; height: 68px; border-radius: 14px; padding: 0 24px; display: flex; align-items: center; font-size: calc(26px * var(--ts)); margin-bottom: 6px; }
-/* The ring sits in the 6px gap, and the focused item above its neighbours, so a chosen item below never covers it. */
+/* The ring sits in the 6px gap. */
 .item::after { border-radius: 20px; top: -5px; left: -5px; right: -5px; bottom: -5px; }
-.item.f { z-index: 1; }
 /* Only focus fills a row; the current choice is gold words and a check at the end. */
 .item .itxt { flex: 1; min-width: 0; }
 .item .ichk { flex: none; display: none; }
@@ -511,7 +513,7 @@ html.night .step { box-shadow: inset 0 0 0 2px var(--mist); }
 #now .hint { font-size: calc(22px * var(--ts)); color: var(--mist); margin-top: 20px; }
 
 /* Settings → Display → Screen and text size: three lines of choices beside Home's own lines at the size chosen. */
-.sizep { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: var(--lapis9); z-index: 1; }
+.sizep { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: var(--lapis9); z-index: 2; }
 .szline { box-sizing: border-box; width: 860px; height: 196px; padding: 20px 28px; border-radius: 16px; }
 .szline.f { background: var(--lapis8); }
 .szline .lb { font-size: 28px; font-weight: 500; }

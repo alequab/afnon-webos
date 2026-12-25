@@ -501,7 +501,11 @@
   T.clockHelp = function () { return this.ar ? '«التلفاز» يتبع إعداد الوقت في التلفاز' : '“TV” follows the TV\'s time setting'; };
   T.clocks = function () { return this.ar ? ['التلفاز', '12 س', '24 س'] : ['TV', '12 h', '24 h']; };
   T.hintMove = function () { return this.ar ? '▲▼  تنقل' : '▲▼  Move'; };
-  T.hintChange = function () { return this.ar ? '◀▶  تغيير القيمة' : '◀▶  Change value'; };
+  /** ◀▶ point outward in an Arabic line too: without the marks the two change places there («▶◀»). */
+  T.arrows = function (s) { return this.ar ? '\u200e' + s + '\u200e' : s; };
+  /** The adhan voices: moving plays them. */
+  T.hintListen = function () { return this.ar ? '▲▼  استماع' : '▲▼  Listen'; };
+  T.hintChange = function () { return this.arrows('◀▶') + (this.ar ? '  تغيير القيمة' : '  Change value'); };
   T.hintChoose = function () { return this.ar ? 'OK  اختيار' : 'OK  Choose'; };
   T.hintBackMenu = function () { return this.ar ? 'رجوع  القائمة' : 'Back  Menu'; };
   T.qibla = function () { return this.ar ? 'القبلة' : 'QIBLA'; };
@@ -545,7 +549,11 @@
     return this.ar ? 'قف مواجهًا للتلفاز، وافتح تطبيق البوصلة في هاتفك وأمسكه مستويًا أمامك، ثم اضبط الرقم هنا على ما تقرؤه. يكفي ذلك مرة واحدة ما دام التلفاز في مكانه.'
                    : 'Stand facing the TV, open the compass app on your phone and hold it flat in front of you, then set the number here to what it reads. Once is enough while the TV stays where it is.';
   };
-  T.roomKeys = function () { return this.d(this.ar ? '◀ ▶  ' + this.signs('5°') + '     ▲ ▼  ' + this.signs('45°') + '     OK  حفظ     رجوع  إلغاء' : '◀ ▶  5°     ▲ ▼  45°     OK  Save     Back  Cancel'); };
+  T.roomKeys = function () {
+    // \u200f ends each part: without it the arrows, the degrees and OK make one left-to-right run, and change places.
+    return this.d(this.ar ? this.arrows('◀ ▶') + '\u200f  ' + this.signs('5°') + '\u200f     ▲ ▼  ' + this.signs('45°') + '\u200f     OK  حفظ     رجوع  إلغاء'
+      : '◀ ▶  5°     ▲ ▼  45°     OK  Save     Back  Cancel');
+  };
   T.hintQibla = function () { return this.ar ? '◀  القبلة' : '▶  Qibla'; };
   T.hintTimes = function () { return this.ar ? '▶  المواقيت' : '◀  Times'; };
   // LG: Home's courtyard keys toward the radio card and Settings.
@@ -663,8 +671,8 @@
     "look1": ["صلاة بصلاة", "One prayer at a time"],
     "look2": ["شريط اليوم", "Day band"],
     "hintLook": ["OK  الشكل التالي: %s", "OK  Next look: %s"],
-    "hintMoveLR": ["◀ ▶  التنقّل", "◀ ▶  Move"],
-    "hintPrayer": ["◀ ▶  الصلاة السابقة والتالية", "◀ ▶  Previous and next prayer"],
+    "hintMoveLR": ["\u200e◀ ▶\u200e  التنقّل", "◀ ▶  Move"],
+    "hintPrayer": ["\u200e◀ ▶\u200e  الصلاة السابقة والتالية", "◀ ▶  Previous and next prayer"],
     "hintBack": ["رجوع  مواقيت اليوم", "Back  Today's prayers"],
     "hintNow": ["رجوع  الآن", "Back  Now"],
     "hintDetails": ["تفاصيل اليوم: أوقات النهي والاختيار", "Day in detail: forbidden and chosen times"]
@@ -1142,6 +1150,7 @@
     },
     hintOpen: function () { return 'OK  Buka'; },
     hintMove: function () { return '▲▼  Pindah'; },
+    hintListen: function () { return '▲▼  Dengarkan'; },
     hintChange: function () { return '◀▶  Ubah nilai'; },
     hintChoose: function () { return 'OK  Pilih'; },
     hintBackMenu: function () { return 'Kembali  Menu'; },
