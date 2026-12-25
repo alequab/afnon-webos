@@ -8,6 +8,10 @@ in `app/appinfo.json`.
 Most of it from Afnon LG (the launcher), which has it from Afnon for Android.
 
 ### Fixed
+- **Screen and text size** answers the remote. In 1.0.2 its keys went to the Settings rows hidden behind it, and could change the
+  language or night mode unseen. It is the first screen of a new installation, and each OK laid another copy over Settings. An
+  arrow at the end of a line no longer undoes a text size picked by hand. The pointer's first press on a choice that is lit
+  already no longer closes the view.
 - **The call to prayer:** as its screen comes up, the keys and the pointer do nothing for two and a half seconds, and no button
   is lit. They were meant for the app that was on, and an OK pressed just then stopped the adhan as it began. Then Stop is lit,
   as before. The time counts from when the screen is seen, also on a TV that is slow to bring Afnon to the front.

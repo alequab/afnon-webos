@@ -3239,6 +3239,7 @@
    * start back to the sections. While a row is edited ◀▶ move its draft, OK saves and Back cancels.
    */
   function settingsKey(k) {
+    if (set.size) return sizeKey(k);
     var toEnd = (k === KEY.RIGHT) !== rtl;
     if (set.editing) {
       if (k === KEY.OK) stopEditing(true);
@@ -3551,10 +3552,11 @@
     z.card.style.setProperty('--ts', TEXT_STEPS[z.pick[2]] / 100);
   }
   function pickSize(line, i) {
-    var z = set.size;
+    var z = set.size, was = z.pick[line];
     z.line = line;
     z.pick[line] = Math.max(0, Math.min(z.lines[line].ch.length - 1, i));
-    if (line < 2) z.pick[2] = suggestedText(SCREENS[z.pick[0]], DISTANCES[z.pick[1]]);
+    // Not for an arrow at the end of its line, or a press on what it has: they would undo a text size picked by hand.
+    if (line < 2 && z.pick[line] !== was) z.pick[2] = suggestedText(SCREENS[z.pick[0]], DISTANCES[z.pick[1]]);
     renderSize();
   }
   function closeSize() {
@@ -3581,13 +3583,15 @@
     if (k === KEY.UP || k === KEY.DOWN) { z.line = Math.max(0, Math.min(2, z.line + (k === KEY.UP ? -1 : 1))); return renderSize(); }
     pickSize(z.line, z.pick[z.line] + ((k === KEY.RIGHT) !== rtl ? 1 : -1));
   }
-  /** The pointer picks a choice; pressed again on the one picked, it saves. */
+  /** The pointer picks a choice; pressed again on it, it saves. The first press on one that is lit already only picks it. */
   function sizeClick(target) {
     var z = set.size;
     z.lines.forEach(function (l, i) {
       var k = l.ch.indexOf(target);
       if (k < 0 || set.size !== z) return;
-      if (z.line === i && z.pick[i] === k) saveSize(); else pickSize(i, k);
+      if (z.pressed === target && z.line === i && z.pick[i] === k) return saveSize();
+      z.pressed = target;
+      pickSize(i, k);
     });
   }
 
